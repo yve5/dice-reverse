@@ -1,14 +1,14 @@
 body {
-  /* background: #eeeeee; */
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
   padding: 0;
   margin: 0;
 }
 
 canvas {
-  /* background-color: #ffffff; */
   display: block;
-  margin: auto;
 }
 
 a:link,
