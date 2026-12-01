@@ -13,6 +13,10 @@
     "deploy": "gh-pages -d dist"
   },
   "dependencies": {
+    "easeljs": "1.0.2",
+    "preloadjs": "1.0.1",
+    "soundjs": "1.0.1",
+    "tweenjs": "1.0.2",
     "vite": "6.4.6",
     "vite-plugin-eslint": "1.8.1",
     "vitest": "4.1.12"
