@@ -103,9 +103,24 @@ const toppage = () => {
 // Resize to scale
 const resize = (n) => (n * nume) / deno;
 
+const configureHitTestContext = () => {
+  const hitTestCanvas = document.createElement('canvas');
+  hitTestCanvas.width = 1;
+  hitTestCanvas.height = 1;
+  const hitTestContext = hitTestCanvas.getContext('2d', { willReadFrequently: true });
+
+  if (hitTestContext) {
+    // EaselJS exposes these protected fields as its shared hit-test context.
+    // eslint-disable-next-line no-underscore-dangle
+    createjs.DisplayObject._hitTestCanvas = hitTestCanvas;
+    // eslint-disable-next-line no-underscore-dangle
+    createjs.DisplayObject._hitTestContext = hitTestContext;
+  }
+};
+
 const playSound = (soundid) => {
   if (soundon) {
-    instance[soundid].setVolume(0.5);
+    instance[soundid].volume = 0.5;
     instance[soundid].play();
   }
 };
@@ -185,7 +200,7 @@ const startSound = (soundid) => {
 const handleFileLoad = (event) => {
   const item = { ...event.item };
 
-  if (item.type === createjs.LoadQueue.SOUND) {
+  if (item.type === createjs.Types.SOUND) {
     startSound(item.id);
   }
 };
@@ -699,6 +714,7 @@ const init = () => {
   let c;
 
   canvas = document.getElementById('myCanvas');
+  configureHitTestContext();
   stage = new createjs.Stage(canvas);
 
   if (createjs.Touch.isSupported() === true) {
@@ -1015,7 +1031,7 @@ const init = () => {
   stage.addEventListener('stagemousemove', mouseMoveListner);
   stage.addEventListener('stagemouseup', mouseUpListner);
   createjs.Ticker.addEventListener('tick', onTick);
-  createjs.Ticker.setFPS(60);
+  createjs.Ticker.framerate = 60;
 
   if (soundon) {
     // Load sound in the case of a PC
