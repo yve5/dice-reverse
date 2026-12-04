@@ -14,6 +14,11 @@ const loadScript = (src) =>
   });
 
 const start = async () => {
+  if (new URLSearchParams(window.location.search).get('engine') === 'phaser') {
+    await import('./phaser/main.js');
+    return;
+  }
+
   await loadScript(easelJsUrl);
   await loadScript(tweenJsUrl);
   await loadScript(soundJsUrl);

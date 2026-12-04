@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "easeljs": "1.0.2",
+    "phaser": "4.2.1",
     "preloadjs": "1.0.1",
     "soundjs": "1.0.1",
     "tweenjs": "1.0.2",
