@@ -53,6 +53,12 @@ This document records the current, code-backed behavior that the Phaser migratio
 | Sound manifest and files | `src/features/resources/main.js`, `public/sound/` | Preserve sound IDs and `/dice-reverse/sound/` deployment path. |
 | Production base path | `vite.config.js` | Keep `/dice-reverse` for deployment. |
 
+### Step 2: isolate game logic
+
+Completed in the current code. `Game` now owns turn advancement, reinforcement stock and placement, attack validation and selection, combat rolls and resolution, and history restoration/replay mutations. `src/main.js` keeps the CreateJS input flow, animation timing, sound, and drawing, and calls the game methods to request state changes. The existing map generation and computer move selection remain in `Game`.
+
+The battle dice completion flags are still advanced by the presentation loop while the dice animate. Keep that animation timing in the view during the Phaser migration; only the roll values and resulting game-state changes belong to game logic.
+
 ## Parity checklist
 
 - [ ] Loading and sound setup behave as before on desktop and touch devices.

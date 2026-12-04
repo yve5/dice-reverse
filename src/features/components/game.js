@@ -1,4 +1,4 @@
-import { AreaData, HistoryData, JoinData, PlayerData } from '../entities';
+import { AreaData, Battle, HistoryData, JoinData, PlayerData } from '../entities';
 import { GAME_XMAX, GAME_YMAX, GAME_AREA_MAX } from '../resources/game';
 import { nextCell } from '../utils';
 
@@ -46,6 +46,7 @@ export const Game = function () {
   this.area_from = 0; // attack origin
   this.area_to = 0; // target of attack
   this.defeat = 0; // 0. attack failure 1. attack success
+  this.battle = [new Battle(), new Battle()];
 
   // Player data
   this.player = new Array(8);
@@ -165,6 +166,194 @@ export const Game = function () {
 
   this.get_pn = function () {
     return this.jun[this.ban];
+  };
+
+  // Advance to the next active player.
+  this.next_player = function () {
+    for (let i = 0; i < this.pmax; i += 1) {
+      this.ban += 1;
+      if (this.ban >= this.pmax) {
+        this.ban = 0;
+      }
+
+      const pn = this.jun[this.ban];
+      if (this.player[pn].area_tc) {
+        break;
+      }
+    }
+    return this.get_pn();
+  };
+
+  // Start the reinforcement phase for the current player.
+  this.start_reinforcement = function () {
+    const pn = this.get_pn();
+    this.set_area_tc(pn);
+    this.player[pn].stock += this.player[pn].area_tc;
+    if (this.player[pn].stock > this.STOCK_MAX) {
+      this.player[pn].stock = this.STOCK_MAX;
+    }
+    return this.player[pn].stock;
+  };
+
+  // Place one stock die on a random eligible territory. Returns -1 if none can be placed.
+  this.place_reinforcement = function () {
+    const pn = this.get_pn();
+    const list = [];
+
+    for (let i = 0; i < this.AREA_MAX; i += 1) {
+      if (this.adat[i].size === 0 || this.adat[i].arm !== pn || this.adat[i].dice >= 8) {
+        continue;
+      }
+      list.push(i);
+    }
+
+    if (list.length === 0 || this.player[pn].stock <= 0) {
+      return -1;
+    }
+
+    this.player[pn].stock -= 1;
+    const area = list[Math.floor(Math.random() * list.length)];
+    this.adat[area].dice += 1;
+    this.set_his(area, 0, 0);
+    return area;
+  };
+
+  this.can_attack_from = function (area, player) {
+    return (
+      area >= 0 &&
+      area < this.AREA_MAX &&
+      this.adat[area].arm === player &&
+      this.adat[area].dice > 1
+    );
+  };
+
+  this.can_attack_target = function (from, to, player) {
+    return (
+      from >= 0 &&
+      from < this.AREA_MAX &&
+      to >= 0 &&
+      to < this.AREA_MAX &&
+      to !== from &&
+      this.adat[to].arm !== player &&
+      this.adat[to].join[from] !== 0
+    );
+  };
+
+  this.select_attack_from = function (area, player) {
+    if (!this.can_attack_from(area, player)) {
+      return false;
+    }
+    this.area_from = area;
+    return true;
+  };
+
+  this.select_attack_target = function (to, player) {
+    if (!this.can_attack_target(this.area_from, to, player)) {
+      return false;
+    }
+    this.area_to = to;
+    return true;
+  };
+
+  this.set_player_count = function (count) {
+    this.pmax = count;
+  };
+
+  // Roll combat dice before the presentation animates them.
+  this.prepare_battle = function () {
+    const areas = [this.area_from, this.area_to];
+
+    for (let i = 0; i < 2; i += 1) {
+      const side = this.battle[i];
+      side.arm = this.adat[areas[i]].arm;
+      side.dmax = this.adat[areas[i]].dice;
+
+      for (let j = 0; j < 8; j += 1) {
+        const r = Math.floor(Math.random() * 8);
+        const tmp = side.usedice[j];
+        side.usedice[j] = side.usedice[r];
+        side.usedice[r] = tmp;
+      }
+
+      side.sum = 0;
+      for (let j = 0; j < 8; j += 1) {
+        side.deme[j] = Math.floor(Math.random() * 6);
+        if (side.usedice[j] < side.dmax) {
+          side.sum += 1 + side.deme[j];
+        }
+        side.fin[j] = false;
+      }
+    }
+  };
+
+  // Apply the already-rolled combat result and return presentation-level outcome flags.
+  this.resolve_battle = function () {
+    const attacker = this.battle[0];
+    const defender = this.battle[1];
+    const from = this.area_from;
+    const to = this.area_to;
+    const attackingPlayer = this.adat[from].arm;
+    const defendingPlayer = this.adat[to].arm;
+
+    this.defeat = attacker.sum > defender.sum ? 1 : 0;
+    if (this.defeat > 0) {
+      this.adat[to].dice = this.adat[from].dice - 1;
+      this.adat[from].dice = 1;
+      this.adat[to].arm = attackingPlayer;
+      this.set_area_tc(attackingPlayer);
+      this.set_area_tc(defendingPlayer);
+    } else {
+      this.adat[from].dice = 1;
+    }
+    this.set_his(from, to, this.defeat);
+
+    let activePlayers = 0;
+    for (let i = 0; i < this.pmax; i += 1) {
+      if (this.player[i].area_tc > 0) {
+        activePlayers += 1;
+      }
+    }
+
+    return {
+      defeat: this.defeat,
+      humanEliminated: this.player[this.user].area_tc === 0,
+      activePlayers,
+    };
+  };
+
+  this.restore_history_start = function () {
+    const areas = [];
+    for (let i = 0; i < this.AREA_MAX; i += 1) {
+      if (this.adat[i].size === 0) {
+        continue;
+      }
+      this.adat[i].dice = this.his_dice[i];
+      this.adat[i].arm = this.his_arm[i];
+      areas.push(i);
+    }
+    return areas;
+  };
+
+  this.replay_reinforcement = function (historyIndex) {
+    const area = this.his[historyIndex].from;
+    this.adat[area].dice += 1;
+    return area;
+  };
+
+  this.replay_attack = function (historyIndex) {
+    const entry = this.his[historyIndex];
+    const from = entry.from;
+    const to = entry.to;
+
+    if (entry.res > 0) {
+      this.adat[to].dice = this.adat[from].dice - 1;
+      this.adat[from].dice = 1;
+      this.adat[to].arm = this.adat[from].arm;
+    } else {
+      this.adat[from].dice = 1;
+    }
+
+    return { from, to, success: entry.res > 0 };
   };
 
   // Map creation

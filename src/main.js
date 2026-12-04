@@ -1,6 +1,5 @@
 import { Game, GAME_XMAX, GAME_YMAX } from './features/components/game';
 import { SOUND_MANIFEST } from './features/resources/main';
-import { Battle } from './features/entities';
 
 let canvas;
 let stage;
@@ -86,7 +85,6 @@ let activebutton = -1;
 const btnFunc = [];
 
 // battle class
-const battle = [];
 let bturn = 0; // Turn for Battle
 
 // For replaying history
@@ -331,18 +329,8 @@ const drawPlayerData = () => {
 };
 
 const nextPlayer = () => {
-  for (let i = 0; i < game.pmax; i += 1) {
-    game.ban += 1;
-    if (game.ban >= game.pmax) {
-      game.ban = 0;
-    }
-
-    const pn = game.jun[game.ban];
-    if (game.player[pn].area_tc) {
-      break;
-    }
-  }
-  if (game.jun[game.ban] === game.user) {
+  const pn = game.next_player();
+  if (pn === game.user) {
     playSound('myturn');
   }
 
@@ -351,31 +339,11 @@ const nextPlayer = () => {
 
 const supplyDice = () => {
   const pn = game.jun[game.ban];
-  const list = [];
-  let c = 0;
-
-  for (let i = 0; i < game.AREA_MAX; i += 1) {
-    if (game.adat[i].size === 0) {
-      continue;
-    }
-    if (game.adat[i].arm !== pn) {
-      continue;
-    }
-    if (game.adat[i].dice >= 8) {
-      continue;
-    }
-    list[c] = i;
-    c += 1;
-  }
-
-  if (c === 0 || game.player[pn].stock <= 0) {
+  const an = game.place_reinforcement();
+  if (an < 0) {
     nextPlayer();
     return;
   }
-
-  game.player[pn].stock -= 1;
-  const an = list[Math.floor(Math.random() * c)];
-  game.adat[an].dice += 1;
   drawAreadice(an2sn[an], an);
 
   for (let i = 0; i < game.STOCK_MAX; i += 1) {
@@ -385,9 +353,6 @@ const supplyDice = () => {
       spr[snSupply].getChildAt(i).visible = false;
     }
   }
-
-  // log
-  game.set_his(an, 0, 0);
 
   stage.update();
 };
@@ -410,12 +375,7 @@ const startSupply = () => {
   const pn = game.jun[game.ban];
 
   // game.player[pn].stock = 64;
-  game.set_area_tc(pn);
-  game.player[pn].stock += game.player[pn].area_tc;
-
-  if (game.player[pn].stock > game.STOCK_MAX) {
-    game.player[pn].stock = game.STOCK_MAX;
-  }
+  game.start_reinforcement();
 
   spr[snSupply].visible = true;
 
@@ -495,15 +455,10 @@ const secondClick = () => {
     return;
   }
 
-  if (game.adat[an].arm === p) {
+  if (!game.select_attack_target(an, p)) {
     return;
   }
 
-  if (game.adat[an].join[game.area_from] === 0) {
-    return;
-  }
-
-  game.area_to = an;
   drawAreashape(snTo, an, 1);
   stage.update();
   playSound('click');
@@ -517,16 +472,12 @@ const firstClick = () => {
   if (an < 0) {
     return;
   }
-  if (game.adat[an].arm !== p) {
-    return;
-  }
-  if (game.adat[an].dice <= 1) {
+  if (!game.select_attack_from(an, p)) {
     return;
   }
 
   spr[snMes].visible = false;
 
-  game.area_from = an;
   drawAreashape(snFrom, an, 1);
 
   playSound('click');
@@ -748,10 +699,6 @@ const init = () => {
   yposMes = (org.yposMes * nume) / deno;
   yposArm = (org.yposArm * nume) / deno;
   // dot = (1 * nume) / deno;
-
-  for (let i = 0; i < 2; i += 1) {
-    battle[i] = new Battle();
-  }
 
   // Sprite Number
   let sn = 0;
@@ -1071,7 +1018,7 @@ const clickPmax = () => {
     return;
   }
 
-  game.pmax = pmax;
+  game.set_player_count(pmax);
 
   for (let i = 0; i < 7; i += 1) {
     spr[snPmax].getChildByName(`p${i}`).color =
@@ -1134,32 +1081,7 @@ const startBattle = () => {
     spr[snPlayer + i].visible = false;
   }
 
-  // letiables in the battle scene
-  const an = [game.area_from, game.area_to];
-
-  for (let i = 0; i < 2; i += 1) {
-    battle[i].arm = game.adat[an[i]].arm;
-    battle[i].dmax = game.adat[an[i]].dice;
-
-    for (let j = 0; j < 8; j += 1) {
-      const r = Math.floor(Math.random() * 8);
-      const tmp = battle[i].usedice[j];
-
-      battle[i].usedice[j] = battle[i].usedice[r];
-      battle[i].usedice[r] = tmp;
-    }
-
-    battle[i].sum = 0;
-
-    for (let j = 0; j < 8; j += 1) {
-      battle[i].deme[j] = Math.floor(Math.random() * 6);
-
-      if (battle[i].usedice[j] < battle[i].dmax) {
-        battle[i].sum += 1 + battle[i].deme[j];
-      }
-      battle[i].fin[j] = false;
-    }
-  }
+  game.prepare_battle();
   spr[snBattle].visible = true;
 
   for (let i = 0; i < 2; i += 1) {
@@ -1214,7 +1136,7 @@ const battleDice = () => {
   let soundflg = false;
 
   for (let i = 0; i < 8; i += 1) {
-    if (battle[bturn].fin[i] > 0) {
+    if (game.battle[bturn].fin[i] > 0) {
       continue;
     }
 
@@ -1232,35 +1154,35 @@ const battleDice = () => {
       o.bc += 1;
 
       if (o.bc >= 2) {
-        battle[bturn].fin[i] = 1;
+        game.battle[bturn].fin[i] = 1;
 
         if (bturn === 0) {
           if (i >= 3) {
-            if (battle[bturn].fin[i - 3] === 0) {
-              battle[bturn].fin[i] = 0;
+            if (game.battle[bturn].fin[i - 3] === 0) {
+              game.battle[bturn].fin[i] = 0;
             }
           }
           if (i >= 2) {
-            if (battle[bturn].fin[i - 2] === 0) {
-              battle[bturn].fin[i] = 0;
+            if (game.battle[bturn].fin[i - 2] === 0) {
+              game.battle[bturn].fin[i] = 0;
             }
           }
         } else {
           if (i < 5) {
-            if (battle[bturn].fin[i + 3] === 0) {
-              battle[bturn].fin[i] = 0;
+            if (game.battle[bturn].fin[i + 3] === 0) {
+              game.battle[bturn].fin[i] = 0;
             }
           }
           if (i < 6) {
-            if (battle[bturn].fin[i + 2] === 0) {
-              battle[bturn].fin[i] = 0;
+            if (game.battle[bturn].fin[i + 2] === 0) {
+              game.battle[bturn].fin[i] = 0;
             }
           }
         }
       }
 
       if (o.bc === 1) {
-        if (battle[bturn].usedice[i] < battle[bturn].dmax) {
+        if (game.battle[bturn].usedice[i] < game.battle[bturn].dmax) {
           soundflg = true;
         }
       }
@@ -1268,11 +1190,11 @@ const battleDice = () => {
 
     o.x = o.vx;
     o.y = o.vy - o.z;
-    o.gotoAndStop(`d${battle[bturn].arm}${Math.floor(Math.random() * 6)}`);
+    o.gotoAndStop(`d${game.battle[bturn].arm}${Math.floor(Math.random() * 6)}`);
 
-    if (battle[bturn].fin[i] > 0) {
-      o.gotoAndStop(`d${battle[bturn].arm}${battle[bturn].deme[i]}`);
-      if (battle[bturn].usedice[i] < battle[bturn].dmax) {
+    if (game.battle[bturn].fin[i] > 0) {
+      o.gotoAndStop(`d${game.battle[bturn].arm}${game.battle[bturn].deme[i]}`);
+      if (game.battle[bturn].usedice[i] < game.battle[bturn].dmax) {
         soundflg = true;
       }
     }
@@ -1282,7 +1204,7 @@ const battleDice = () => {
     s.x = o.vx;
     s.y = o.vy;
 
-    if (battle[bturn].usedice[i] >= battle[bturn].dmax) {
+    if (game.battle[bturn].usedice[i] >= game.battle[bturn].dmax) {
       o.visible = false;
       s.visible = false;
     }
@@ -1291,7 +1213,7 @@ const battleDice = () => {
 
   if (!f) {
     spr[snBattle].getChildByName(`n${bturn}`).visible = true;
-    spr[snBattle].getChildByName(`n${bturn}`).text = `${battle[bturn].sum}`;
+    spr[snBattle].getChildByName(`n${bturn}`).text = `${game.battle[bturn].sum}`;
     bturn += 1;
 
     if (bturn >= 2) {
@@ -1323,19 +1245,10 @@ const afterBattle = () => {
     spr[snPlayer + i].visible = true;
   }
 
-  const arm0 = game.adat[game.area_from].arm;
-  const arm1 = game.adat[game.area_to].arm;
-  const defeat = battle[0].sum > battle[1].sum ? 1 : 0;
-
-  if (defeat > 0) {
-    game.adat[game.area_to].dice = game.adat[game.area_from].dice - 1;
-    game.adat[game.area_from].dice = 1;
-    game.adat[game.area_to].arm = arm0;
-    game.set_area_tc(arm0);
-    game.set_area_tc(arm1);
+  const outcome = game.resolve_battle();
+  if (outcome.defeat > 0) {
     playSound('success');
   } else {
-    game.adat[game.area_from].dice = 1;
     playSound('fail');
   }
 
@@ -1343,27 +1256,14 @@ const afterBattle = () => {
   drawAreadice(an2sn[game.area_from], game.area_from);
   drawAreadice(an2sn[game.area_to], game.area_to);
 
-  // log
-  game.set_his(game.area_from, game.area_to, defeat);
-
-  if (game.player[game.user].area_tc === 0) {
+  if (outcome.humanEliminated) {
     drawPlayerData();
     startGameover();
+  } else if (outcome.activePlayers === 1) {
+    drawPlayerData();
+    startWin();
   } else {
-    let c = 0;
-
-    for (let i = 0; i < game.pmax; i += 1) {
-      if (game.player[i].area_tc > 0) {
-        c += 1;
-      }
-    }
-
-    if (c === 1) {
-      drawPlayerData();
-      startWin();
-    } else {
-      startPlayer();
-    }
+    startPlayer();
   }
 };
 
@@ -1478,8 +1378,7 @@ const playHistory = () => {
     }
   } else if (stat === 1) {
     // replenishment
-    an = game.his[replayC].from;
-    game.adat[an].dice += 1;
+    an = game.replay_reinforcement(replayC);
     drawAreadice(an2sn[an], an);
     stage.update();
     replayC += 1;
@@ -1508,16 +1407,13 @@ const playHistory = () => {
   } else if (stat === 4) {
     // After attack
     if (waitcount > 10) {
-      const an0 = game.his[replayC].from;
-      const an1 = game.his[replayC].to;
+      const replay = game.replay_attack(replayC);
+      const an0 = replay.from;
+      const an1 = replay.to;
 
-      if (game.his[replayC].res > 0) {
-        game.adat[an1].dice = game.adat[an0].dice - 1;
-        game.adat[an0].dice = 1;
-        game.adat[an1].arm = game.adat[an0].arm;
+      if (replay.success) {
         playSound('success');
       } else {
-        game.adat[an0].dice = 1;
         playSound('fail');
       }
       spr[snFrom].visible = false;
@@ -1547,15 +1443,10 @@ const startHistory = () => {
     spr[snBtn + i].visible = false;
   }
 
-  for (let i = 0; i < game.AREA_MAX; i += 1) {
-    if (game.adat[i].size === 0) {
-      continue;
-    }
-
-    game.adat[i].dice = game.his_dice[i];
-    game.adat[i].arm = game.his_arm[i];
+  const areas = game.restore_history_start();
+  areas.forEach((i) => {
     drawAreashape(snArea + i, i, 0);
-  }
+  });
 
   for (let i = 0; i < game.AREA_MAX; i += 1) {
     drawAreadice(snDice + i, prio[i].an);
