@@ -20,18 +20,127 @@ const AREA_COLORS = [
 class BoardScene extends Phaser.Scene {
   constructor() {
     super('BoardScene');
+    this.boardObjects = [];
+    this.uiObjects = [];
   }
 
   create() {
-    const game = new Game();
-    game.make_map();
-
+    this.gameState = new Game();
+    this.started = false;
     this.cameras.main.setBackgroundColor('#ffffff');
-    this.drawBoard(game);
+    this.showTitle();
+  }
+
+  static clearObjects(objects) {
+    objects.forEach((object) => object.destroy());
+    objects.length = 0;
+  }
+
+  addBoardObject(object) {
+    this.boardObjects.push(object);
+    return object;
+  }
+
+  addUiObject(object) {
+    this.uiObjects.push(object);
+    return object;
+  }
+
+  addButton(label, x, y, onClick) {
+    const scale = Math.min(
+      this.scale.width / VIEW_WIDTH,
+      this.scale.height / VIEW_HEIGHT
+    );
+    const width = 140 * scale;
+    const height = 54 * scale;
+    const background = this.add
+      .rectangle(x, y, width, height, 0xe7e7e7)
+      .setStrokeStyle(2 * scale, 0x222244)
+      .setInteractive({ useHandCursor: true });
+    const text = this.add
+      .text(x, y, label, {
+        color: '#111111',
+        fontFamily: 'Anton, Arial, sans-serif',
+        fontSize: `${20 * scale}px`,
+        fontStyle: 'bold',
+      })
+      .setOrigin(0.5);
+
+    background.on('pointerover', () => background.setFillStyle(0xffffff));
+    background.on('pointerout', () => background.setFillStyle(0xe7e7e7));
+    background.on('pointerdown', () => background.setFillStyle(0xcfcfcf));
+    background.on('pointerup', (pointer) => {
+      background.setFillStyle(0xffffff);
+      if (pointer.getDistance() < 12) {
+        onClick();
+      }
+    });
+
+    this.addUiObject(background);
+    this.addUiObject(text);
+  }
+
+  addUiText(text, x, y, style = {}) {
+    return this.addUiObject(
+      this.add
+        .text(x, y, text, {
+          color: '#111111',
+          fontFamily: 'Anton, Arial, sans-serif',
+          fontSize: '24px',
+          ...style,
+        })
+        .setOrigin(0.5)
+    );
+  }
+
+  showTitle() {
+    BoardScene.clearObjects(this.boardObjects);
+    BoardScene.clearObjects(this.uiObjects);
+    this.addUiText('DICE REVERSE', VIEW_WIDTH / 2, 300, {
+      fontSize: '48px',
+      fontStyle: 'bold',
+    });
+    this.addButton('START', 640, 390, () => this.showPreview());
+    this.addButton('TOP PAGE', 640, 490, () => {
+      window.location.href = 'https://www.gamedesign.jp/';
+    });
+  }
+
+  showPreview() {
+    BoardScene.clearObjects(this.boardObjects);
+    BoardScene.clearObjects(this.uiObjects);
+    this.gameState = new Game();
+    this.gameState.make_map();
+    this.started = false;
+    this.drawGameState();
+    this.addUiText('Play this board?', 175, 688, {
+      fontFamily: 'Roboto, Arial, sans-serif',
+      fontSize: '24px',
+    });
+    this.addButton('YES', 500, 688, () => this.startGame());
+    this.addButton('NO', 650, 688, () => this.showPreview());
+  }
+
+  startGame() {
+    this.gameState.start_game();
+    this.started = true;
+    BoardScene.clearObjects(this.uiObjects);
+    this.drawGameState();
+    this.addButton('END TURN', 740, 688, () => this.endTurn());
+    this.addButton('TITLE', 740, 760, () => this.showTitle());
+  }
+
+  endTurn() {
+    this.gameState.start_reinforcement();
+    while (this.gameState.place_reinforcement() >= 0) {
+      // Apply each stock die through the existing game rule.
+    }
+    this.gameState.next_player();
+    this.drawGameState();
   }
 
   drawBoard(game) {
-    const graphics = this.add.graphics();
+    const graphics = this.addBoardObject(this.add.graphics());
     const scale = Math.min(
       this.scale.width / VIEW_WIDTH,
       this.scale.height / VIEW_HEIGHT
@@ -104,6 +213,103 @@ class BoardScene extends Phaser.Scene {
 
       graphics.closePath().fillPath().strokePath();
     });
+
+    return { cellX, cellY, cellWidth, cellHeight, scale };
+  }
+
+  drawAreaDice(game, layout) {
+    const { cellX, cellY, cellWidth, cellHeight, scale } = layout;
+    const diceGraphics = this.addBoardObject(this.add.graphics());
+    const dieSize = 26 * scale;
+
+    game.adat.forEach((area) => {
+      if (area.size === 0) {
+        return;
+      }
+
+      const cell = area.cpos;
+      const centerX = cellX[cell] + cellWidth / 2;
+      const centerY = cellY[cell] + cellHeight / 2;
+      const left = centerX - dieSize / 2;
+      const top = centerY - dieSize / 2;
+      const color = AREA_COLORS[area.arm] ?? 0x000000;
+
+      diceGraphics
+        .fillStyle(color, 1)
+        .lineStyle(2 * scale, 0x222244, 1)
+        .fillRoundedRect(left, top, dieSize, dieSize, 4 * scale)
+        .strokeRoundedRect(left, top, dieSize, dieSize, 4 * scale);
+
+      this.addBoardObject(
+        this.add.text(centerX, centerY, String(area.dice), {
+          color: '#ffffff',
+          fontFamily: 'Anton, Arial, sans-serif',
+          fontSize: `${16 * scale}px`,
+          fontStyle: 'bold',
+          stroke: '#222244',
+          strokeThickness: 1.5 * scale,
+        }).setOrigin(0.5)
+      );
+    });
+  }
+
+  drawPlayerIndicators(game, layout) {
+    const { scale } = layout;
+    const activePlayers = game.jun.filter((player) => game.player[player].area_tc > 0);
+    const spacing = 100 * scale;
+    const firstX =
+      this.scale.width / 2 - ((activePlayers.length - 1) * spacing) / 2;
+    const indicatorY = 770 * scale;
+    const indicatorGraphics = this.addBoardObject(this.add.graphics());
+
+    activePlayers.forEach((player, index) => {
+      const x = firstX + index * spacing;
+      const color = AREA_COLORS[player] ?? 0x000000;
+      const active = game.jun[game.ban] === player;
+      const badgeSize = 28 * scale;
+      const badgeX = x - 20 * scale;
+      const badgeY = indicatorY - badgeSize / 2;
+
+      if (active) {
+        indicatorGraphics
+          .lineStyle(3 * scale, 0xff0000, 1)
+          .strokeCircle(x - 6 * scale, indicatorY, 20 * scale);
+      }
+
+      indicatorGraphics
+        .fillStyle(color, 1)
+        .lineStyle(2 * scale, 0x222244, 1)
+        .fillRoundedRect(badgeX, badgeY, badgeSize, badgeSize, 4 * scale)
+        .strokeRoundedRect(badgeX, badgeY, badgeSize, badgeSize, 4 * scale);
+
+      this.addBoardObject(
+        this.add.text(x + 12 * scale, indicatorY - 5 * scale, String(game.player[player].area_tc), {
+          color: '#000000',
+          fontFamily: 'Anton, Arial, sans-serif',
+          fontSize: `${22 * scale}px`,
+          fontStyle: 'bold',
+        }).setOrigin(0, 0.5)
+      );
+
+      if (game.player[player].stock > 0) {
+        this.addBoardObject(
+          this.add.text(x + 12 * scale, indicatorY + 18 * scale, String(game.player[player].stock), {
+            color: '#000000',
+            fontFamily: 'Anton, Arial, sans-serif',
+            fontSize: `${14 * scale}px`,
+          }).setOrigin(0, 0.5)
+        );
+      }
+    });
+  }
+
+  drawGameState() {
+    BoardScene.clearObjects(this.boardObjects);
+    const layout = this.drawBoard(this.gameState);
+    this.drawAreaDice(this.gameState, layout);
+    if (this.started) {
+      this.drawPlayerIndicators(this.gameState, layout);
+    }
   }
 }
 
