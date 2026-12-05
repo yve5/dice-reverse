@@ -27,8 +27,17 @@ class BoardScene extends Phaser.Scene {
   create() {
     this.gameState = new Game();
     this.started = false;
+    this.historyMode = false;
+    this.historyTimer = null;
     this.cameras.main.setBackgroundColor('#ffffff');
     this.showTitle();
+  }
+
+  stopHistoryPlayback() {
+    if (this.historyTimer) {
+      this.historyTimer.remove();
+      this.historyTimer = null;
+    }
   }
 
   static clearObjects(objects) {
@@ -134,6 +143,8 @@ class BoardScene extends Phaser.Scene {
   }
 
   showTitle() {
+    this.stopHistoryPlayback();
+    this.historyMode = false;
     BoardScene.clearObjects(this.boardObjects);
     BoardScene.clearObjects(this.uiObjects);
     this.addUiText('DICE REVERSE', VIEW_WIDTH / 2, 300, {
@@ -150,6 +161,7 @@ class BoardScene extends Phaser.Scene {
   showPreview() {
     BoardScene.clearObjects(this.boardObjects);
     BoardScene.clearObjects(this.uiObjects);
+    this.historyMode = false;
     const playerCount = this.gameState.pmax;
     this.gameState = new Game();
     this.gameState.set_player_count(playerCount);
@@ -180,6 +192,82 @@ class BoardScene extends Phaser.Scene {
     }
     this.gameState.next_player();
     this.drawGameState();
+
+    const activePlayers = this.gameState.jun.filter(
+      (player) => this.gameState.player[player].area_tc > 0
+    ).length;
+    if (this.gameState.player[this.gameState.user].area_tc === 0) {
+      this.showEndScreen('gameover');
+    } else if (activePlayers === 1) {
+      this.showEndScreen('win');
+    }
+  }
+
+  showEndScreen(result) {
+    this.stopHistoryPlayback();
+    BoardScene.clearObjects(this.uiObjects);
+
+    if (result === 'gameover') {
+      this.addUiObject(
+        this.add.rectangle(VIEW_WIDTH / 2, VIEW_HEIGHT / 2, VIEW_WIDTH - 20, 360, 0x000000)
+      );
+      this.addUiText('G A M E O V E R', VIEW_WIDTH / 2, VIEW_HEIGHT / 2, {
+        color: '#ffffff',
+        fontSize: '64px',
+      });
+      this.addButton('TITLE', VIEW_WIDTH / 2 - 100, VIEW_HEIGHT / 2 + 160, () => this.showTitle());
+      this.addButton('HISTORY', VIEW_WIDTH / 2 + 100, VIEW_HEIGHT / 2 + 160, () => this.showHistory());
+      return;
+    }
+
+    const winText = this.addUiText('YOU WIN!', VIEW_WIDTH / 2, VIEW_HEIGHT / 2 - 70, {
+      color: '#ffcc00',
+      fontSize: '72px',
+      fontStyle: 'bold',
+      stroke: '#222244',
+      strokeThickness: 6,
+    });
+    this.tweens.add({
+      targets: winText,
+      scale: 1.15,
+      duration: 450,
+      yoyo: true,
+      repeat: 2,
+    });
+    this.addButton('HISTORY', VIEW_WIDTH / 2, VIEW_HEIGHT / 2 + 70, () => this.showHistory());
+  }
+
+  showHistory() {
+    this.stopHistoryPlayback();
+    this.historyMode = true;
+    BoardScene.clearObjects(this.uiObjects);
+    this.gameState.restore_history_start();
+    this.drawGameState();
+    this.addUiText('HISTORY', VIEW_WIDTH / 2, 28, {
+      fontSize: '22px',
+      fontStyle: 'bold',
+    });
+    this.addButton('TITLE', VIEW_WIDTH / 2 - 100, VIEW_HEIGHT * 0.88, () => this.showTitle());
+    this.addButton('TOP PAGE', VIEW_WIDTH / 2 + 100, VIEW_HEIGHT * 0.88, () => {
+      window.location.href = 'https://www.gamedesign.jp/';
+    });
+    this.replayHistoryStep(0);
+  }
+
+  replayHistoryStep(index) {
+    if (index >= this.gameState.his_c) {
+      this.historyTimer = null;
+      return;
+    }
+
+    const entry = this.gameState.his[index];
+    if (entry.to === 0) {
+      this.gameState.replay_reinforcement(index);
+    } else {
+      this.gameState.replay_attack(index);
+    }
+    this.drawGameState();
+    this.historyTimer = this.time.delayedCall(250, () => this.replayHistoryStep(index + 1));
   }
 
   drawBoard(game) {
@@ -350,7 +438,7 @@ class BoardScene extends Phaser.Scene {
     BoardScene.clearObjects(this.boardObjects);
     const layout = this.drawBoard(this.gameState);
     this.drawAreaDice(this.gameState, layout);
-    if (this.started) {
+    if (this.started && !this.historyMode) {
       this.drawPlayerIndicators(this.gameState, layout);
     }
   }
