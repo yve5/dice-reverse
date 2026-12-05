@@ -6,6 +6,7 @@ import {
   addPhaserButton,
   addPlayerIndicator,
 } from './assets';
+import { SOUND_MANIFEST } from '../features/resources/main';
 
 const VIEW_WIDTH = 840;
 const VIEW_HEIGHT = 840;
@@ -17,6 +18,15 @@ class BoardScene extends Phaser.Scene {
     super('BoardScene');
     this.boardObjects = [];
     this.uiObjects = [];
+    this.soundsEnabled = false;
+  }
+
+  preload() {
+    // The original CreateJS game skips sound loading on touch devices.
+    this.soundsEnabled = !this.sys.game.device.input.touch;
+    if (this.soundsEnabled) {
+      SOUND_MANIFEST.forEach(({ id, src }) => this.load.audio(id, src));
+    }
   }
 
   create() {
@@ -51,7 +61,10 @@ class BoardScene extends Phaser.Scene {
   }
 
   addButton(label, x, y, onClick) {
-    addPhaserButton(this, label, x, y, onClick).forEach((object) => this.addUiObject(object));
+    addPhaserButton(this, label, x, y, () => {
+      this.playGameSound('button');
+      onClick();
+    }).forEach((object) => this.addUiObject(object));
   }
 
   addPlayerCountSelector() {
@@ -109,6 +122,7 @@ class BoardScene extends Phaser.Scene {
 
   showTitle() {
     this.stopHistoryPlayback();
+    this.tweens.killAll();
     this.historyMode = false;
     BoardScene.clearObjects(this.boardObjects);
     BoardScene.clearObjects(this.uiObjects);
@@ -124,6 +138,7 @@ class BoardScene extends Phaser.Scene {
   }
 
   showPreview() {
+    this.tweens.killAll();
     BoardScene.clearObjects(this.boardObjects);
     BoardScene.clearObjects(this.uiObjects);
     this.historyMode = false;
@@ -146,6 +161,7 @@ class BoardScene extends Phaser.Scene {
     this.started = true;
     BoardScene.clearObjects(this.uiObjects);
     this.drawGameState();
+    if (this.gameState.get_pn() === this.gameState.user) this.playGameSound('myturn');
     this.addButton('END TURN', 740, 688, () => this.endTurn());
     this.addButton('TITLE', 740, 760, () => this.showTitle());
   }
@@ -157,6 +173,7 @@ class BoardScene extends Phaser.Scene {
     }
     this.gameState.next_player();
     this.drawGameState();
+    if (this.gameState.get_pn() === this.gameState.user) this.playGameSound('myturn');
 
     const activePlayers = this.gameState.jun.filter(
       (player) => this.gameState.player[player].area_tc > 0
@@ -170,36 +187,73 @@ class BoardScene extends Phaser.Scene {
 
   showEndScreen(result) {
     this.stopHistoryPlayback();
+    this.tweens.killAll();
     BoardScene.clearObjects(this.uiObjects);
 
     if (result === 'gameover') {
-      this.addUiObject(
-        this.add.rectangle(VIEW_WIDTH / 2, VIEW_HEIGHT / 2, VIEW_WIDTH - 20, 360, 0x000000)
-      );
-      this.addUiText('G A M E O V E R', VIEW_WIDTH / 2, VIEW_HEIGHT / 2, {
-        color: '#ffffff',
-        fontSize: '64px',
+      const panel = this.add
+        .rectangle(VIEW_WIDTH / 2, VIEW_HEIGHT / 2, VIEW_WIDTH - 20, 360, 0x000000)
+        .setAlpha(0);
+      const message = this.add
+        .text(VIEW_WIDTH / 2, VIEW_HEIGHT / 2 - 120, 'G A M E O V E R', {
+          color: '#ffffff',
+          fontSize: '64px',
+          fontFamily: 'Anton, Arial, sans-serif',
+        })
+        .setOrigin(0.5)
+        .setAlpha(0);
+      this.addUiObject(panel);
+      this.addUiObject(message);
+      this.tweens.add({
+        targets: panel,
+        alpha: 0.81,
+        duration: 2700,
+        onComplete: () => {
+          this.playGameSound('over');
+          this.tweens.add({
+            targets: message,
+            alpha: 1,
+            y: VIEW_HEIGHT / 2 - 70,
+            duration: 2667,
+            onComplete: () => {
+              this.addButton('TITLE', VIEW_WIDTH / 2 - 100, VIEW_HEIGHT / 2 + 160, () => this.showTitle());
+              this.addButton('HISTORY', VIEW_WIDTH / 2 + 100, VIEW_HEIGHT / 2 + 160, () => this.showHistory());
+            },
+          });
+        },
       });
-      this.addButton('TITLE', VIEW_WIDTH / 2 - 100, VIEW_HEIGHT / 2 + 160, () => this.showTitle());
-      this.addButton('HISTORY', VIEW_WIDTH / 2 + 100, VIEW_HEIGHT / 2 + 160, () => this.showHistory());
       return;
     }
 
-    const winText = this.addUiText('YOU WIN!', VIEW_WIDTH / 2, VIEW_HEIGHT / 2 - 70, {
-      color: '#ffcc00',
-      fontSize: '72px',
-      fontStyle: 'bold',
-      stroke: '#222244',
-      strokeThickness: 6,
-    });
+    const winText = this.add
+      .text(VIEW_WIDTH / 2, VIEW_HEIGHT / 2 - 70, 'YOU WIN!', {
+        color: '#ffcc00',
+        fontFamily: 'Anton, Arial, sans-serif',
+        fontSize: '72px',
+        fontStyle: 'bold',
+        stroke: '#222244',
+        strokeThickness: 6,
+      })
+      .setOrigin(0.5)
+      .setAlpha(0);
+    this.addUiObject(winText);
     this.tweens.add({
       targets: winText,
-      scale: 1.15,
-      duration: 450,
+      alpha: 1,
+      delay: 333,
+      duration: 50,
       yoyo: true,
-      repeat: 2,
+      repeat: 3,
+      onComplete: () => winText.setAlpha(1),
     });
-    this.addButton('HISTORY', VIEW_WIDTH / 2, VIEW_HEIGHT / 2 + 70, () => this.showHistory());
+    this.time.delayedCall(333, () => this.playGameSound('clear'));
+    this.time.delayedCall(1333, () => {
+      this.addButton('HISTORY', VIEW_WIDTH / 2, VIEW_HEIGHT / 2 + 70, () => this.showHistory());
+    });
+  }
+
+  playGameSound(soundId) {
+    if (this.soundsEnabled) this.sound.play(soundId, { volume: 0.5 });
   }
 
   showHistory() {
@@ -229,10 +283,12 @@ class BoardScene extends Phaser.Scene {
     if (entry.to === 0) {
       this.gameState.replay_reinforcement(index);
     } else {
-      this.gameState.replay_attack(index);
+      const replay = this.gameState.replay_attack(index);
+      this.playGameSound(replay.success ? 'success' : 'fail');
     }
     this.drawGameState();
-    this.historyTimer = this.time.delayedCall(250, () => this.replayHistoryStep(index + 1));
+    const delay = entry.to === 0 ? 16 : 250;
+    this.historyTimer = this.time.delayedCall(delay, () => this.replayHistoryStep(index + 1));
   }
 
   drawBoard(game) {
@@ -381,5 +437,7 @@ export const phaserGame = new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
+  fps: { target: 60 },
+  input: { touch: { capture: true } },
   scene: [BoardScene],
 });
