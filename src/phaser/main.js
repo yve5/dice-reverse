@@ -80,6 +80,46 @@ class BoardScene extends Phaser.Scene {
     this.addUiObject(text);
   }
 
+  addPlayerCountSelector() {
+    this.addUiText('PLAYERS', VIEW_WIDTH / 2, 550, {
+      fontSize: '18px',
+      fontStyle: 'bold',
+    });
+
+    for (let count = 2; count <= 8; count += 1) {
+      const selected = this.gameState.pmax === count;
+      const x = VIEW_WIDTH / 2 + (count - 5) * 70;
+      const background = this.add
+        .rectangle(x, 600, 48, 48, selected ? 0x222244 : 0xe7e7e7)
+        .setStrokeStyle(2, 0x222244)
+        .setInteractive({ useHandCursor: true });
+      const text = this.add
+        .text(x, 600, String(count), {
+          color: selected ? '#ffffff' : '#111111',
+          fontFamily: 'Anton, Arial, sans-serif',
+          fontSize: '20px',
+          fontStyle: 'bold',
+        })
+        .setOrigin(0.5);
+
+      background.on('pointerover', () => {
+        if (this.gameState.pmax !== count) background.setFillStyle(0xffffff);
+      });
+      background.on('pointerout', () => {
+        background.setFillStyle(this.gameState.pmax === count ? 0x222244 : 0xe7e7e7);
+      });
+      background.on('pointerup', (pointer) => {
+        if (pointer.getDistance() < 12) {
+          this.gameState.set_player_count(count);
+          this.showTitle();
+        }
+      });
+
+      this.addUiObject(background);
+      this.addUiObject(text);
+    }
+  }
+
   addUiText(text, x, y, style = {}) {
     return this.addUiObject(
       this.add
@@ -100,6 +140,7 @@ class BoardScene extends Phaser.Scene {
       fontSize: '48px',
       fontStyle: 'bold',
     });
+    this.addPlayerCountSelector();
     this.addButton('START', 640, 390, () => this.showPreview());
     this.addButton('TOP PAGE', 640, 490, () => {
       window.location.href = 'https://www.gamedesign.jp/';
@@ -109,7 +150,9 @@ class BoardScene extends Phaser.Scene {
   showPreview() {
     BoardScene.clearObjects(this.boardObjects);
     BoardScene.clearObjects(this.uiObjects);
+    const playerCount = this.gameState.pmax;
     this.gameState = new Game();
+    this.gameState.set_player_count(playerCount);
     this.gameState.make_map();
     this.started = false;
     this.drawGameState();
