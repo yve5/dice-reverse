@@ -13,7 +13,7 @@
 
 ## Current application context
 
-- This is a Vite app using browser JavaScript modules; `src/main.js` is the current application entry point.
+- This is a Vite app using browser JavaScript modules; `src/phaser/main.js` is the application entry point.
 - `src/features/components/game.js` contains game logic and state. Entities and supporting logic live under `src/features/entities/` and `src/features/utils/`; resources live under `src/features/resources/`.
 - The app uses a canvas-oriented renderer and event-driven input. Keep rendering and browser integration changes separate from game-rule changes.
 - The production base path is configured in `vite.config.js` as `/dice-reverse`; preserve it for deployment unless explicitly instructed otherwise.

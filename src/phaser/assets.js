@@ -1,5 +1,5 @@
-// Phaser-native replacements for the generated CreateJS symbols in mc.js and
-// areadice.js. Territory outlines remain data driven from Game.adat in main.js.
+// Phaser-native rendering helpers for dice, buttons, and player indicators.
+// Territory outlines remain data driven from Game.adat in the Phaser scene.
 export const AREA_COLORS = [
   0xb37ffe,
   0xb3ff01,

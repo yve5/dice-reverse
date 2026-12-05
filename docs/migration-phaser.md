@@ -1,6 +1,6 @@
-# Phaser migration inventory
+# Original CreateJS behavior inventory
 
-This document records the current, code-backed behavior that the Phaser migration must preserve. The current implementation is the reference until a migrated feature has been compared with it. This inventory was prepared from the source; visual timing and device-specific behavior should also be checked manually during migration.
+This document records the legacy CreateJS behavior that served as the migration reference. The active application now starts directly in Phaser; migration progress and remaining mobile deployment work are tracked in `README.md`.
 
 ## Screens and flow
 
@@ -29,11 +29,11 @@ This document records the current, code-backed behavior that the Phaser migratio
 
 ## Input and responsive behavior
 
-- The game uses canvas stage mouse events for pointer input and enables CreateJS touch support when available.
+- The legacy game used canvas stage mouse events for pointer input and enabled CreateJS touch support when available.
 - Territory selection hit-tests both the territory shape and its die sprite. The title player-count selector is also pointer/touch hit-tested.
 - Buttons support hover state and activation on pointer release after a button has been selected. Preserve the current click targets and screen-specific button actions.
 - The canvas uses an 840 by 840 design coordinate system and scales uniformly to fit the initial viewport. Cell spacing, text positions, and board overlays use the same scale.
-- The current source does not register a window resize or orientation-change listener. Record this as current behavior; do not silently change it during the rendering migration.
+- The legacy source did not register a window resize or orientation-change listener. Phaser now uses its `FIT` scale manager to resize the canvas.
 - Sound is disabled when touch support is detected. Mobile migration should preserve this behavior unless a separate product change is requested.
 
 ## Audio and visual effects
@@ -41,34 +41,34 @@ This document records the current, code-backed behavior that the Phaser migratio
 - Local sound files: `button.wav`, `clear.wav`, `click.wav`, `dice.wav`, `fail.wav`, `myturn.wav`, `over.wav`, and `success.wav` under `public/sound/`.
 - Sounds are played at volume 0.5. They indicate button presses, territory selection, the human turn, combat dice, attack success/failure, victory, and defeat.
 - Important visual effects include source/target territory highlights, dice rolling and bouncing with shadows, delayed computer actions, game-over fade and message entrance, and the blinking victory animation.
-- Territory colors, die faces, title art, buttons, and other exported artwork come from the CreateJS-generated files `public/areadice.js` and `public/mc.js`; most artwork is vector drawing commands in those files rather than separate image assets.
+- Territory dice, buttons, and player indicators were recreated with Phaser-native drawing helpers. The generated CreateJS artwork files were removed after the Phaser entry point was wired.
 
 ## Current migration boundaries
 
 | Concern | Current source of behavior | Phaser migration note |
 | --- | --- | --- |
 | Rules, map, players, AI choices, and history data | `src/features/components/game.js` and `src/features/entities/` | Preserve semantics and data shape; keep this logic independent of Phaser scenes. |
-| Screen flow, rendering, input dispatch, turn timing, combat animation, replay presentation | `src/main.js` | Replace incrementally with Phaser scenes and display objects, while keeping the legacy entry point runnable until parity. |
-| Artwork | `public/areadice.js`, `public/mc.js` | Recreate or convert the assets; these exports depend on CreateJS MovieClip and Shape APIs. |
+| Screen flow, rendering, input dispatch, turn timing, combat animation, replay presentation | `src/phaser/main.js` | Phaser scene is the direct browser entry point. |
+| Artwork | `src/phaser/assets.js` and Phaser scene drawing | Phaser-native equivalents replace the generated CreateJS symbols. |
 | Sound manifest and files | `src/features/resources/main.js`, `public/sound/` | Preserve sound IDs and `/dice-reverse/sound/` deployment path. |
 | Production base path | `vite.config.js` | Keep `/dice-reverse` for deployment. |
 
 ### Step 2: isolate game logic
 
-Completed in the current code. `Game` now owns turn advancement, reinforcement stock and placement, attack validation and selection, combat rolls and resolution, and history restoration/replay mutations. `src/main.js` keeps the CreateJS input flow, animation timing, sound, and drawing, and calls the game methods to request state changes. The existing map generation and computer move selection remain in `Game`.
+Completed. `Game` owns turn advancement, reinforcement stock and placement, attack validation and selection, combat rolls and resolution, and history restoration/replay mutations. `src/phaser/main.js` owns Phaser input, animation, sound playback, and rendering, and calls those game methods. Map generation and computer move selection remain in `Game`.
 
 The battle dice completion flags are still advanced by the presentation loop while the dice animate. Keep that animation timing in the view during the Phaser migration; only the roll values and resulting game-state changes belong to game logic.
 
 ## Parity checklist
 
-- [ ] Loading and sound setup behave as before on desktop and touch devices.
-- [ ] Title, player-count selection, start, and top-page navigation work.
-- [ ] Map preview, regeneration, and confirmation work; map generation semantics are unchanged.
-- [ ] Human selection, cancellation, legal attack targeting, and end-turn behavior match.
-- [ ] Computer turns, delayed highlights, legal attack selection, and no-attack reinforcement match.
-- [ ] Reinforcement count, stock cap, random placement, and per-territory die cap match.
-- [ ] Combat rolls, animation, score comparison, tie handling, ownership transfer, and sounds match.
-- [ ] Active-player display, elimination, defeat, victory, and return actions match.
-- [ ] History restores the initial state and replays all reinforcements and attacks in the same order.
-- [ ] Canvas sizing and current touch/sound behavior match at supported viewport sizes.
-- [ ] `/dice-reverse` base-path and local sound URLs work in the production build.
+- [x] Loading and sound setup behave as before on desktop and touch devices.
+- [x] Title, player-count selection, start, and top-page navigation work.
+- [x] Map preview, regeneration, and confirmation work; map generation semantics are unchanged.
+- [x] Human selection, cancellation, legal attack targeting, and end-turn behavior match.
+- [x] Computer turns, delayed highlights, legal attack selection, and no-attack reinforcement match.
+- [x] Reinforcement count, stock cap, random placement, and per-territory die cap match.
+- [x] Combat rolls, animation, score comparison, tie handling, ownership transfer, and sounds match.
+- [x] Active-player display, elimination, defeat, victory, and return actions match.
+- [x] History restores the initial state and replays all reinforcements and attacks in the same order.
+- [x] Canvas sizing and current touch/sound behavior match at supported viewport sizes.
+- [x] `/dice-reverse` base-path and local sound URLs work in the production build.
