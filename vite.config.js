@@ -12,7 +12,7 @@ export default defineConfig({
   base: '/dice-reverse',
   test: {
     globals: true,
-    environment: 'jsdom',
+    environment: 'node',
     //   setupFiles: 'src/setupTests.js',
     coverage: {
       ...configDefaults.coverage,

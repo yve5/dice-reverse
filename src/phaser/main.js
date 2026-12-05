@@ -7,18 +7,25 @@ import {
   addPlayerIndicator,
 } from './assets';
 import { SOUND_MANIFEST } from '../features/resources/main';
+import { containsPoint } from './geometry';
 
 const VIEW_WIDTH = 840;
 const VIEW_HEIGHT = 840;
 const CELL_WIDTH = 27;
 const CELL_HEIGHT = 18;
 const BOARD_TOP = 50;
+
 class BoardScene extends Phaser.Scene {
   constructor() {
     super('BoardScene');
     this.boardObjects = [];
     this.uiObjects = [];
     this.soundsEnabled = false;
+    this.areaHitPolygons = [];
+    this.highlightedAreas = [];
+    this.selectedArea = -1;
+    this.turnPhase = 'title';
+    this.turnTimer = null;
   }
 
   preload() {
@@ -35,7 +42,23 @@ class BoardScene extends Phaser.Scene {
     this.historyMode = false;
     this.historyTimer = null;
     this.cameras.main.setBackgroundColor('#ffffff');
+    this.input.on('pointerdown', this.handleBoardPointerDown, this);
     this.showTitle();
+  }
+
+  clearTurnTimer() {
+    if (this.turnTimer) {
+      this.turnTimer.remove();
+      this.turnTimer = null;
+    }
+  }
+
+  scheduleTurn(delay, callback) {
+    this.clearTurnTimer();
+    this.turnTimer = this.time.delayedCall(delay, () => {
+      this.turnTimer = null;
+      callback();
+    });
   }
 
   stopHistoryPlayback() {
@@ -121,9 +144,14 @@ class BoardScene extends Phaser.Scene {
   }
 
   showTitle() {
+    this.clearTurnTimer();
     this.stopHistoryPlayback();
     this.tweens.killAll();
     this.historyMode = false;
+    this.started = false;
+    this.turnPhase = 'title';
+    this.highlightedAreas = [];
+    this.selectedArea = -1;
     BoardScene.clearObjects(this.boardObjects);
     BoardScene.clearObjects(this.uiObjects);
     this.addUiText('DICE REVERSE', VIEW_WIDTH / 2, 300, {
@@ -138,6 +166,7 @@ class BoardScene extends Phaser.Scene {
   }
 
   showPreview() {
+    this.clearTurnTimer();
     this.tweens.killAll();
     BoardScene.clearObjects(this.boardObjects);
     BoardScene.clearObjects(this.uiObjects);
@@ -147,6 +176,9 @@ class BoardScene extends Phaser.Scene {
     this.gameState.set_player_count(playerCount);
     this.gameState.make_map();
     this.started = false;
+    this.turnPhase = 'preview';
+    this.highlightedAreas = [];
+    this.selectedArea = -1;
     this.drawGameState();
     this.addUiText('Play this board?', 175, 688, {
       fontFamily: 'Roboto, Arial, sans-serif',
@@ -159,35 +191,180 @@ class BoardScene extends Phaser.Scene {
   startGame() {
     this.gameState.start_game();
     this.started = true;
-    BoardScene.clearObjects(this.uiObjects);
-    this.drawGameState();
-    if (this.gameState.get_pn() === this.gameState.user) this.playGameSound('myturn');
-    this.addButton('END TURN', 740, 688, () => this.endTurn());
-    this.addButton('TITLE', 740, 760, () => this.showTitle());
+    this.startPlayerTurn();
   }
 
   endTurn() {
-    this.gameState.start_reinforcement();
-    while (this.gameState.place_reinforcement() >= 0) {
-      // Apply each stock die through the existing game rule.
-    }
-    this.gameState.next_player();
-    this.drawGameState();
-    if (this.gameState.get_pn() === this.gameState.user) this.playGameSound('myturn');
+    if (this.turnPhase === 'human') this.startSupply();
+  }
 
-    const activePlayers = this.gameState.jun.filter(
-      (player) => this.gameState.player[player].area_tc > 0
-    ).length;
-    if (this.gameState.player[this.gameState.user].area_tc === 0) {
+  startPlayerTurn() {
+    if (!this.started) return;
+    this.clearTurnTimer();
+    this.turnPhase = 'starting';
+    this.selectedArea = -1;
+    this.highlightedAreas = [];
+    BoardScene.clearObjects(this.uiObjects);
+    this.drawGameState();
+    if (this.gameState.get_pn() === this.gameState.user) {
+      this.startHumanTurn();
+    } else {
+      this.startComputerTurn();
+    }
+  }
+
+  startHumanTurn() {
+    this.turnPhase = 'human';
+    this.playGameSound('myturn');
+    this.addUiText('1. Click your area. 2. Click a neighboring area to attack.', 310, 688, {
+      fontFamily: 'Roboto, Arial, sans-serif',
+      fontSize: '20px',
+    });
+    this.addButton('END TURN', 740, 688, () => this.endTurn());
+  }
+
+  startComputerTurn() {
+    this.turnPhase = 'computer';
+    const noAttack = this.gameState.com_thinking();
+    if (noAttack === 0) {
+      this.startSupply();
+      return;
+    }
+    this.highlightedAreas = [this.gameState.area_from];
+    this.drawGameState();
+    this.scheduleTurn(83, () => {
+      this.highlightedAreas = [this.gameState.area_from, this.gameState.area_to];
+      this.drawGameState();
+      this.scheduleTurn(83, () => this.startBattle());
+    });
+  }
+
+  startSupply() {
+    this.clearTurnTimer();
+    this.turnPhase = 'supply';
+    this.selectedArea = -1;
+    this.highlightedAreas = [];
+    BoardScene.clearObjects(this.uiObjects);
+    this.gameState.start_reinforcement();
+    this.drawGameState();
+    this.addUiText('Reinforcing territories…', VIEW_WIDTH / 2, 688, {
+      fontFamily: 'Roboto, Arial, sans-serif',
+      fontSize: '20px',
+    });
+    this.scheduleTurn(167, () => this.placeSupplyDie());
+  }
+
+  placeSupplyDie() {
+    if (!this.started || this.turnPhase !== 'supply') return;
+    const area = this.gameState.place_reinforcement();
+    if (area < 0) {
+      this.gameState.next_player();
+      this.startPlayerTurn();
+      return;
+    }
+    this.drawGameState();
+    this.scheduleTurn(16, () => this.placeSupplyDie());
+  }
+
+  handleBoardPointerDown(pointer) {
+    if (this.turnPhase !== 'human') return;
+    let area = -1;
+    for (let i = this.areaHitPolygons.length - 1; i >= 0; i -= 1) {
+      const polygon = this.areaHitPolygons[i];
+      if (polygon && containsPoint(polygon, pointer.x, pointer.y)) {
+        area = i;
+        break;
+      }
+    }
+    if (area < 0) return;
+
+    const player = this.gameState.get_pn();
+    if (this.selectedArea < 0) {
+      if (!this.gameState.select_attack_from(area, player)) return;
+      this.selectedArea = area;
+      this.highlightedAreas = [area];
+      this.playGameSound('click');
+      this.drawGameState();
+      return;
+    }
+    if (area === this.selectedArea) {
+      this.selectedArea = -1;
+      this.highlightedAreas = [];
+      this.drawGameState();
+      return;
+    }
+    if (!this.gameState.select_attack_target(area, player)) return;
+    this.highlightedAreas = [this.selectedArea, area];
+    this.playGameSound('click');
+    this.drawGameState();
+    this.startBattle();
+  }
+
+  startBattle() {
+    this.clearTurnTimer();
+    this.turnPhase = 'battle';
+    this.selectedArea = -1;
+    this.highlightedAreas = [];
+    this.gameState.prepare_battle();
+    this.drawGameState();
+    BoardScene.clearObjects(this.uiObjects);
+    this.playGameSound('dice');
+    this.showBattleRoll(false);
+    this.scheduleTurn(850, () => {
+      this.showBattleRoll(true);
+      this.scheduleTurn(650, () => this.resolveBattle());
+    });
+  }
+
+  showBattleRoll(showFinal) {
+    BoardScene.clearObjects(this.uiObjects);
+    this.addUiObject(
+      this.add.rectangle(VIEW_WIDTH / 2, 420, 620, 250, 0xffffff, 0.96).setStrokeStyle(3, 0x222244)
+    );
+    const centers = [260, 580];
+    this.gameState.battle.forEach((side, sideIndex) => {
+      const centerX = centers[sideIndex];
+      const color = AREA_COLORS[side.arm] ?? 0x000000;
+      this.addUiText(`PLAYER ${side.arm + 1}`, centerX, 320, {
+        fontSize: '20px',
+        fontStyle: 'bold',
+      });
+      for (let die = 0; die < 8; die += 1) {
+        if (side.usedice[die] >= side.dmax) continue;
+        const x = centerX + ((die % 4) - 1.5) * 42;
+        const y = 375 + Math.floor(die / 4) * 48;
+        const value = showFinal ? side.deme[die] + 1 : (die % 6) + 1;
+        addAreaDie(this, { x, y, size: 30, color, value }).forEach((object) => this.addUiObject(object));
+      }
+      this.addUiText(showFinal ? `TOTAL ${side.sum}` : 'ROLLING…', centerX, 480, {
+        fontSize: '20px',
+        fontStyle: 'bold',
+      });
+    });
+  }
+
+  resolveBattle() {
+    this.clearTurnTimer();
+    const outcome = this.gameState.resolve_battle();
+    this.playGameSound(outcome.defeat > 0 ? 'success' : 'fail');
+    this.highlightedAreas = [];
+    this.turnPhase = 'resolving';
+    BoardScene.clearObjects(this.uiObjects);
+    this.drawGameState();
+    if (outcome.humanEliminated) {
       this.showEndScreen('gameover');
-    } else if (activePlayers === 1) {
+    } else if (outcome.activePlayers === 1) {
       this.showEndScreen('win');
+    } else {
+      this.startPlayerTurn();
     }
   }
 
   showEndScreen(result) {
+    this.clearTurnTimer();
     this.stopHistoryPlayback();
     this.tweens.killAll();
+    this.turnPhase = result;
     BoardScene.clearObjects(this.uiObjects);
 
     if (result === 'gameover') {
@@ -257,8 +434,10 @@ class BoardScene extends Phaser.Scene {
   }
 
   showHistory() {
+    this.clearTurnTimer();
     this.stopHistoryPlayback();
     this.historyMode = true;
+    this.turnPhase = 'history';
     BoardScene.clearObjects(this.uiObjects);
     this.gameState.restore_history_start();
     this.drawGameState();
@@ -317,7 +496,8 @@ class BoardScene extends Phaser.Scene {
     const vertexX = [cellWidth / 2, cellWidth, cellWidth, cellWidth / 2, 0, 0, cellWidth / 2];
     const vertexY = [-bevel, bevel, cellHeight - bevel, cellHeight + bevel, cellHeight - bevel, bevel, -bevel];
 
-    game.adat.forEach((area) => {
+    this.areaHitPolygons = [];
+    game.adat.forEach((area, areaIndex) => {
       if (area.size === 0) {
         return;
       }
@@ -353,9 +533,12 @@ class BoardScene extends Phaser.Scene {
         return;
       }
 
+      this.areaHitPolygons[areaIndex] = points;
+      const highlighted = this.highlightedAreas.includes(areaIndex);
+
       graphics
-        .fillStyle(AREA_COLORS[area.arm] ?? 0x000000, 1)
-        .lineStyle(4 * scale, 0x222244, 1)
+        .fillStyle(highlighted ? 0x000000 : AREA_COLORS[area.arm] ?? 0x000000, 1)
+        .lineStyle(4 * scale, highlighted ? 0xff0000 : 0x222244, 1)
         .beginPath()
         .moveTo(points[0].x, points[0].y);
 
@@ -419,7 +602,7 @@ class BoardScene extends Phaser.Scene {
     BoardScene.clearObjects(this.boardObjects);
     const layout = this.drawBoard(this.gameState);
     this.drawAreaDice(this.gameState, layout);
-    if (this.started && !this.historyMode) {
+    if (this.started && !this.historyMode && this.turnPhase !== 'battle') {
       this.drawPlayerIndicators(this.gameState, layout);
     }
   }
