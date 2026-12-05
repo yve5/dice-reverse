@@ -1,22 +1,17 @@
 import Phaser from 'phaser';
 import { Game, GAME_XMAX, GAME_YMAX } from '../features/components/game';
+import {
+  AREA_COLORS,
+  addAreaDie,
+  addPhaserButton,
+  addPlayerIndicator,
+} from './assets';
 
 const VIEW_WIDTH = 840;
 const VIEW_HEIGHT = 840;
 const CELL_WIDTH = 27;
 const CELL_HEIGHT = 18;
 const BOARD_TOP = 50;
-const AREA_COLORS = [
-  0xb37ffe,
-  0xb3ff01,
-  0x009302,
-  0xff7ffe,
-  0xff7f01,
-  0xb3fffe,
-  0xffff01,
-  0xff5858,
-];
-
 class BoardScene extends Phaser.Scene {
   constructor() {
     super('BoardScene');
@@ -56,37 +51,7 @@ class BoardScene extends Phaser.Scene {
   }
 
   addButton(label, x, y, onClick) {
-    const scale = Math.min(
-      this.scale.width / VIEW_WIDTH,
-      this.scale.height / VIEW_HEIGHT
-    );
-    const width = 140 * scale;
-    const height = 54 * scale;
-    const background = this.add
-      .rectangle(x, y, width, height, 0xe7e7e7)
-      .setStrokeStyle(2 * scale, 0x222244)
-      .setInteractive({ useHandCursor: true });
-    const text = this.add
-      .text(x, y, label, {
-        color: '#111111',
-        fontFamily: 'Anton, Arial, sans-serif',
-        fontSize: `${20 * scale}px`,
-        fontStyle: 'bold',
-      })
-      .setOrigin(0.5);
-
-    background.on('pointerover', () => background.setFillStyle(0xffffff));
-    background.on('pointerout', () => background.setFillStyle(0xe7e7e7));
-    background.on('pointerdown', () => background.setFillStyle(0xcfcfcf));
-    background.on('pointerup', (pointer) => {
-      background.setFillStyle(0xffffff);
-      if (pointer.getDistance() < 12) {
-        onClick();
-      }
-    });
-
-    this.addUiObject(background);
-    this.addUiObject(text);
+    addPhaserButton(this, label, x, y, onClick).forEach((object) => this.addUiObject(object));
   }
 
   addPlayerCountSelector() {
@@ -350,8 +315,7 @@ class BoardScene extends Phaser.Scene {
 
   drawAreaDice(game, layout) {
     const { cellX, cellY, cellWidth, cellHeight, scale } = layout;
-    const diceGraphics = this.addBoardObject(this.add.graphics());
-    const dieSize = 26 * scale;
+    const dieSize = 26;
 
     game.adat.forEach((area) => {
       if (area.size === 0) {
@@ -361,26 +325,15 @@ class BoardScene extends Phaser.Scene {
       const cell = area.cpos;
       const centerX = cellX[cell] + cellWidth / 2;
       const centerY = cellY[cell] + cellHeight / 2;
-      const left = centerX - dieSize / 2;
-      const top = centerY - dieSize / 2;
       const color = AREA_COLORS[area.arm] ?? 0x000000;
-
-      diceGraphics
-        .fillStyle(color, 1)
-        .lineStyle(2 * scale, 0x222244, 1)
-        .fillRoundedRect(left, top, dieSize, dieSize, 4 * scale)
-        .strokeRoundedRect(left, top, dieSize, dieSize, 4 * scale);
-
-      this.addBoardObject(
-        this.add.text(centerX, centerY, String(area.dice), {
-          color: '#ffffff',
-          fontFamily: 'Anton, Arial, sans-serif',
-          fontSize: `${16 * scale}px`,
-          fontStyle: 'bold',
-          stroke: '#222244',
-          strokeThickness: 1.5 * scale,
-        }).setOrigin(0.5)
-      );
+      addAreaDie(this, {
+        x: centerX,
+        y: centerY,
+        size: dieSize,
+        color,
+        value: area.dice,
+        scale,
+      }).forEach((object) => this.addBoardObject(object));
     });
   }
 
@@ -391,46 +344,18 @@ class BoardScene extends Phaser.Scene {
     const firstX =
       this.scale.width / 2 - ((activePlayers.length - 1) * spacing) / 2;
     const indicatorY = 770 * scale;
-    const indicatorGraphics = this.addBoardObject(this.add.graphics());
-
     activePlayers.forEach((player, index) => {
       const x = firstX + index * spacing;
-      const color = AREA_COLORS[player] ?? 0x000000;
       const active = game.jun[game.ban] === player;
-      const badgeSize = 28 * scale;
-      const badgeX = x - 20 * scale;
-      const badgeY = indicatorY - badgeSize / 2;
-
-      if (active) {
-        indicatorGraphics
-          .lineStyle(3 * scale, 0xff0000, 1)
-          .strokeCircle(x - 6 * scale, indicatorY, 20 * scale);
-      }
-
-      indicatorGraphics
-        .fillStyle(color, 1)
-        .lineStyle(2 * scale, 0x222244, 1)
-        .fillRoundedRect(badgeX, badgeY, badgeSize, badgeSize, 4 * scale)
-        .strokeRoundedRect(badgeX, badgeY, badgeSize, badgeSize, 4 * scale);
-
-      this.addBoardObject(
-        this.add.text(x + 12 * scale, indicatorY - 5 * scale, String(game.player[player].area_tc), {
-          color: '#000000',
-          fontFamily: 'Anton, Arial, sans-serif',
-          fontSize: `${22 * scale}px`,
-          fontStyle: 'bold',
-        }).setOrigin(0, 0.5)
-      );
-
-      if (game.player[player].stock > 0) {
-        this.addBoardObject(
-          this.add.text(x + 12 * scale, indicatorY + 18 * scale, String(game.player[player].stock), {
-            color: '#000000',
-            fontFamily: 'Anton, Arial, sans-serif',
-            fontSize: `${14 * scale}px`,
-          }).setOrigin(0, 0.5)
-        );
-      }
+      addPlayerIndicator(this, {
+        x,
+        y: indicatorY,
+        color: AREA_COLORS[player] ?? 0x000000,
+        territories: game.player[player].area_tc,
+        stock: game.player[player].stock,
+        active,
+        scale,
+      }).forEach((object) => this.addBoardObject(object));
     });
   }
 
