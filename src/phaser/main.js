@@ -29,11 +29,9 @@ class BoardScene extends Phaser.Scene {
   }
 
   preload() {
-    // The original CreateJS game skips sound loading on touch devices.
-    this.soundsEnabled = !this.sys.game.device.input.touch;
-    if (this.soundsEnabled) {
-      SOUND_MANIFEST.forEach(({ id, src }) => this.load.audio(id, src));
-    }
+    // Let Phaser unlock the audio context after the first user interaction.
+    this.soundsEnabled = true;
+    SOUND_MANIFEST.forEach(({ id, src }) => this.load.audio(id, src));
   }
 
   create() {
