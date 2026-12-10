@@ -6,6 +6,7 @@ module.exports = {
   parserOptions: { ecmaVersion: 'latest', sourceType: 'module' },
   settings: { react: { version: '18.2' } },
   rules: {
+    'import/no-unresolved': ['error', { ignore: ['^vitest/config$'] }],
     'global-require': 'off',
     'import/prefer-default-export': 'off',
     'jsx-a11y/no-static-element-interactions': 'off',

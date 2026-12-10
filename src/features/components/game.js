@@ -1,8 +1,12 @@
-import { AreaData, Battle, HistoryData, JoinData, PlayerData } from '../entities';
-import { GAME_XMAX, GAME_YMAX, GAME_AREA_MAX } from '../resources/game';
 import { nextCell } from '../utils';
-
-export { GAME_XMAX, GAME_YMAX };
+import { GAME_XMAX, GAME_YMAX, GAME_AREA_MAX } from '../resources/constants';
+import {
+  Battle,
+  AreaData,
+  JoinData,
+  PlayerData,
+  HistoryData,
+} from '../entities';
 
 export const Game = function () {
   // Cell data
@@ -201,7 +205,11 @@ export const Game = function () {
     const list = [];
 
     for (let i = 0; i < this.AREA_MAX; i += 1) {
-      if (this.adat[i].size === 0 || this.adat[i].arm !== pn || this.adat[i].dice >= 8) {
+      if (
+        this.adat[i].size === 0 ||
+        this.adat[i].arm !== pn ||
+        this.adat[i].dice >= 8
+      ) {
         continue;
       }
       list.push(i);

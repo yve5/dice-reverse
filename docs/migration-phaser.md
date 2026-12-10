@@ -4,18 +4,18 @@ This document records the legacy CreateJS behavior that served as the migration 
 
 ## Screens and flow
 
-| Screen or phase | Current behavior to preserve |
-| --- | --- |
-| Loading | Loads the sound manifest on desktop, then shows the title after a short loading sequence. On touch devices, sound is disabled and the same delay is simulated. |
-| Title | Shows the title artwork, copyright text, and a player-count selector from 2 to 8. `START` creates a map; `TOP PAGE` navigates to gamedesign.jp. |
-| Map preview | Shows a randomly generated board and asks “Play this board?”. `YES` starts the game; `NO` generates another board. |
-| Player turn | Shows active players and their territory/stock counts. The human selects one of their territories with more than one die, then an adjacent enemy territory to attack. Selecting the origin again cancels the selection. `END TURN` ends the human turn. |
-| Computer turn | The computer chooses a legal attack when one is available. Origin and target highlights appear with short delays, then combat runs. If no attack is selected, the computer proceeds to reinforcement. |
-| Reinforcement | The current player receives stock based on their largest connected group of territories, capped at 64 stock dice. Stock dice are placed one at a time at random on owned territories with fewer than 8 dice. The turn advances when stock is exhausted or no territory can accept a die. |
-| Combat | Attacker and defender dice animate and roll. Only the territory's dice count contribute to each score. The attacker wins only with a strictly higher total; ties are defender wins. On success, the attacker takes the target and leaves one die at the origin. On failure, the origin is left with one die. |
-| Game over | When the human has no territories, an overlay fades in, then the message appears. `TITLE` returns to the title; `HISTORY` opens replay. |
-| Victory | When one active player remains, the victory animation flashes, then `HISTORY` becomes available. |
-| History/replay | Restores the initial board and automatically replays recorded reinforcements and attacks, including highlights and success/failure outcomes. `TITLE` returns to the title; `TOP PAGE` navigates externally. |
+| Screen or phase | Current behavior to preserve                                                                                                                                                                                                                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Loading         | Loads the sound manifest on desktop, then shows the title after a short loading sequence. On touch devices, sound is disabled and the same delay is simulated.                                                                                                                                               |
+| Title           | Shows the title artwork, copyright text, and a player-count selector from 2 to 8. `START` creates a map; `TOP PAGE` navigates to gamedesign.jp.                                                                                                                                                              |
+| Map preview     | Shows a randomly generated board and asks “Play this board?”. `YES` starts the game; `NO` generates another board.                                                                                                                                                                                           |
+| Player turn     | Shows active players and their territory/stock counts. The human selects one of their territories with more than one die, then an adjacent enemy territory to attack. Selecting the origin again cancels the selection. `END TURN` ends the human turn.                                                      |
+| Computer turn   | The computer chooses a legal attack when one is available. Origin and target highlights appear with short delays, then combat runs. If no attack is selected, the computer proceeds to reinforcement.                                                                                                        |
+| Reinforcement   | The current player receives stock based on their largest connected group of territories, capped at 64 stock dice. Stock dice are placed one at a time at random on owned territories with fewer than 8 dice. The turn advances when stock is exhausted or no territory can accept a die.                     |
+| Combat          | Attacker and defender dice animate and roll. Only the territory's dice count contribute to each score. The attacker wins only with a strictly higher total; ties are defender wins. On success, the attacker takes the target and leaves one die at the origin. On failure, the origin is left with one die. |
+| Game over       | When the human has no territories, an overlay fades in, then the message appears. `TITLE` returns to the title; `HISTORY` opens replay.                                                                                                                                                                      |
+| Victory         | When one active player remains, the victory animation flashes, then `HISTORY` becomes available.                                                                                                                                                                                                             |
+| History/replay  | Restores the initial board and automatically replays recorded reinforcements and attacks, including highlights and success/failure outcomes. `TITLE` returns to the title; `TOP PAGE` navigates externally.                                                                                                  |
 
 ## Game rules and state
 
@@ -45,13 +45,13 @@ This document records the legacy CreateJS behavior that served as the migration 
 
 ## Current migration boundaries
 
-| Concern | Current source of behavior | Phaser migration note |
-| --- | --- | --- |
-| Rules, map, players, AI choices, and history data | `src/features/components/game.js` and `src/features/entities/` | Preserve semantics and data shape; keep this logic independent of Phaser scenes. |
-| Screen flow, rendering, input dispatch, turn timing, combat animation, replay presentation | `src/phaser/main.js` | Phaser scene is the direct browser entry point. |
-| Artwork | `src/phaser/assets.js` and Phaser scene drawing | Phaser-native equivalents replace the generated CreateJS symbols. |
-| Sound manifest and files | `src/features/resources/main.js`, `public/sound/` | Preserve sound IDs and `/dice-reverse/sound/` deployment path. |
-| Production base path | `vite.config.js` | Keep `/dice-reverse` for deployment. |
+| Concern                                                                                    | Current source of behavior                                     | Phaser migration note                                                            |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Rules, map, players, AI choices, and history data                                          | `src/features/components/game.js` and `src/features/entities/` | Preserve semantics and data shape; keep this logic independent of Phaser scenes. |
+| Screen flow, rendering, input dispatch, turn timing, combat animation, replay presentation | `src/phaser/main.js`                                           | Phaser scene is the direct browser entry point.                                  |
+| Artwork                                                                                    | `src/phaser/assets.js` and Phaser scene drawing                | Phaser-native equivalents replace the generated CreateJS symbols.                |
+| Sound manifest and files                                                                   | `src/features/resources/main.js`, `public/sound/`              | Preserve sound IDs and `/dice-reverse/sound/` deployment path.                   |
+| Production base path                                                                       | `vite.config.js`                                               | Keep `/dice-reverse` for deployment.                                             |
 
 ### Step 2: isolate game logic
 

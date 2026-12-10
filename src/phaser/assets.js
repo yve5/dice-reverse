@@ -1,22 +1,14 @@
 // Phaser-native rendering helpers for dice, buttons, and player indicators.
 // Territory outlines remain data driven from Game.adat in the Phaser scene.
-export const AREA_COLORS = [
-  0xb37ffe,
-  0xb3ff01,
-  0x009302,
-  0xff7ffe,
-  0xff7f01,
-  0xb3fffe,
-  0xffff01,
-  0xff5858,
-];
 
 const darken = (color, amount) => {
   const hex = color.toString(16).padStart(6, '0');
   const red = Math.floor(parseInt(hex.slice(0, 2), 16) * amount);
   const green = Math.floor(parseInt(hex.slice(2, 4), 16) * amount);
   const blue = Math.floor(parseInt(hex.slice(4, 6), 16) * amount);
-  return Number(`0x${[red, green, blue].map((channel) => channel.toString(16).padStart(2, '0')).join('')}`);
+  return Number(
+    `0x${[red, green, blue].map((channel) => channel.toString(16).padStart(2, '0')).join('')}`
+  );
 };
 
 const fillPolygon = (graphics, color, points) => {
@@ -92,7 +84,10 @@ export function addPhaserButton(scene, label, x, y, onClick) {
   return [background, text];
 }
 
-export function addPlayerIndicator(scene, { x, y, color, territories, stock, active, scale }) {
+export function addPlayerIndicator(
+  scene,
+  { x, y, color, territories, stock, active, scale }
+) {
   const objects = [];
   const badgeSize = 28 * scale;
   const badgeX = x - 20 * scale;
@@ -100,7 +95,9 @@ export function addPlayerIndicator(scene, { x, y, color, territories, stock, act
   const graphics = scene.add.graphics();
 
   if (active) {
-    graphics.lineStyle(3 * scale, 0xff0000, 1).strokeCircle(x - 6 * scale, y, 20 * scale);
+    graphics
+      .lineStyle(3 * scale, 0xff0000, 1)
+      .strokeCircle(x - 6 * scale, y, 20 * scale);
   }
   graphics
     .fillStyle(color, 1)

@@ -1,19 +1,18 @@
 import Phaser from 'phaser';
-import { Game, GAME_XMAX, GAME_YMAX } from '../features/components/game';
+import { containsPoint } from '../features/utils';
+import { Game } from '../features/components/game';
+import { SOUND_MANIFEST } from '../features/resources/sound';
+import { addAreaDie, addPhaserButton, addPlayerIndicator } from './assets';
 import {
+  GAME_XMAX,
+  GAME_YMAX,
+  VIEW_WIDTH,
+  VIEW_HEIGHT,
+  CELL_WIDTH,
+  CELL_HEIGHT,
+  BOARD_TOP,
   AREA_COLORS,
-  addAreaDie,
-  addPhaserButton,
-  addPlayerIndicator,
-} from './assets';
-import { SOUND_MANIFEST } from '../features/resources/main';
-import { containsPoint } from './geometry';
-
-const VIEW_WIDTH = 840;
-const VIEW_HEIGHT = 840;
-const CELL_WIDTH = 27;
-const CELL_HEIGHT = 18;
-const BOARD_TOP = 50;
+} from '../features/resources/constants';
 
 class BoardScene extends Phaser.Scene {
   constructor() {
@@ -114,7 +113,9 @@ class BoardScene extends Phaser.Scene {
         if (this.gameState.pmax !== count) background.setFillStyle(0xffffff);
       });
       background.on('pointerout', () => {
-        background.setFillStyle(this.gameState.pmax === count ? 0x222244 : 0xe7e7e7);
+        background.setFillStyle(
+          this.gameState.pmax === count ? 0x222244 : 0xe7e7e7
+        );
       });
       background.on('pointerup', (pointer) => {
         if (pointer.getDistance() < 12) {
@@ -214,10 +215,15 @@ class BoardScene extends Phaser.Scene {
   startHumanTurn() {
     this.turnPhase = 'human';
     this.playGameSound('myturn');
-    this.addUiText('1. Click your area. 2. Click a neighboring area to attack.', 310, 688, {
-      fontFamily: 'Roboto, Arial, sans-serif',
-      fontSize: '20px',
-    });
+    this.addUiText(
+      '1. Click your area. 2. Click a neighboring area to attack.',
+      310,
+      688,
+      {
+        fontFamily: 'Roboto, Arial, sans-serif',
+        fontSize: '20px',
+      }
+    );
     this.addButton('END TURN', 740, 688, () => this.endTurn());
   }
 
@@ -231,7 +237,10 @@ class BoardScene extends Phaser.Scene {
     this.highlightedAreas = [this.gameState.area_from];
     this.drawGameState();
     this.scheduleTurn(83, () => {
-      this.highlightedAreas = [this.gameState.area_from, this.gameState.area_to];
+      this.highlightedAreas = [
+        this.gameState.area_from,
+        this.gameState.area_to,
+      ];
       this.drawGameState();
       this.scheduleTurn(83, () => this.startBattle());
     });
@@ -317,7 +326,9 @@ class BoardScene extends Phaser.Scene {
   showBattleRoll(showFinal) {
     BoardScene.clearObjects(this.uiObjects);
     this.addUiObject(
-      this.add.rectangle(VIEW_WIDTH / 2, 420, 620, 250, 0xffffff, 0.96).setStrokeStyle(3, 0x222244)
+      this.add
+        .rectangle(VIEW_WIDTH / 2, 420, 620, 250, 0xffffff, 0.96)
+        .setStrokeStyle(3, 0x222244)
     );
     const centers = [260, 580];
     this.gameState.battle.forEach((side, sideIndex) => {
@@ -332,12 +343,19 @@ class BoardScene extends Phaser.Scene {
         const x = centerX + ((die % 4) - 1.5) * 42;
         const y = 375 + Math.floor(die / 4) * 48;
         const value = showFinal ? side.deme[die] + 1 : (die % 6) + 1;
-        addAreaDie(this, { x, y, size: 30, color, value }).forEach((object) => this.addUiObject(object));
+        addAreaDie(this, { x, y, size: 30, color, value }).forEach((object) =>
+          this.addUiObject(object)
+        );
       }
-      this.addUiText(showFinal ? `TOTAL ${side.sum}` : 'ROLLING…', centerX, 480, {
-        fontSize: '20px',
-        fontStyle: 'bold',
-      });
+      this.addUiText(
+        showFinal ? `TOTAL ${side.sum}` : 'ROLLING…',
+        centerX,
+        480,
+        {
+          fontSize: '20px',
+          fontStyle: 'bold',
+        }
+      );
     });
   }
 
@@ -367,7 +385,13 @@ class BoardScene extends Phaser.Scene {
 
     if (result === 'gameover') {
       const panel = this.add
-        .rectangle(VIEW_WIDTH / 2, VIEW_HEIGHT / 2, VIEW_WIDTH - 20, 360, 0x000000)
+        .rectangle(
+          VIEW_WIDTH / 2,
+          VIEW_HEIGHT / 2,
+          VIEW_WIDTH - 20,
+          360,
+          0x000000
+        )
         .setAlpha(0);
       const message = this.add
         .text(VIEW_WIDTH / 2, VIEW_HEIGHT / 2 - 120, 'G A M E O V E R', {
@@ -391,8 +415,18 @@ class BoardScene extends Phaser.Scene {
             y: VIEW_HEIGHT / 2 - 70,
             duration: 2667,
             onComplete: () => {
-              this.addButton('TITLE', VIEW_WIDTH / 2 - 100, VIEW_HEIGHT / 2 + 160, () => this.showTitle());
-              this.addButton('HISTORY', VIEW_WIDTH / 2 + 100, VIEW_HEIGHT / 2 + 160, () => this.showHistory());
+              this.addButton(
+                'TITLE',
+                VIEW_WIDTH / 2 - 100,
+                VIEW_HEIGHT / 2 + 160,
+                () => this.showTitle()
+              );
+              this.addButton(
+                'HISTORY',
+                VIEW_WIDTH / 2 + 100,
+                VIEW_HEIGHT / 2 + 160,
+                () => this.showHistory()
+              );
             },
           });
         },
@@ -423,7 +457,9 @@ class BoardScene extends Phaser.Scene {
     });
     this.time.delayedCall(333, () => this.playGameSound('clear'));
     this.time.delayedCall(1333, () => {
-      this.addButton('HISTORY', VIEW_WIDTH / 2, VIEW_HEIGHT / 2 + 70, () => this.showHistory());
+      this.addButton('HISTORY', VIEW_WIDTH / 2, VIEW_HEIGHT / 2 + 70, () =>
+        this.showHistory()
+      );
     });
   }
 
@@ -443,7 +479,9 @@ class BoardScene extends Phaser.Scene {
       fontSize: '22px',
       fontStyle: 'bold',
     });
-    this.addButton('TITLE', VIEW_WIDTH / 2 - 100, VIEW_HEIGHT * 0.88, () => this.showTitle());
+    this.addButton('TITLE', VIEW_WIDTH / 2 - 100, VIEW_HEIGHT * 0.88, () =>
+      this.showTitle()
+    );
     this.addButton('TOP PAGE', VIEW_WIDTH / 2 + 100, VIEW_HEIGHT * 0.88, () => {
       window.location.href = 'https://www.gamedesign.jp/';
     });
@@ -465,7 +503,9 @@ class BoardScene extends Phaser.Scene {
     }
     this.drawGameState();
     const delay = entry.to === 0 ? 16 : 250;
-    this.historyTimer = this.time.delayedCall(delay, () => this.replayHistoryStep(index + 1));
+    this.historyTimer = this.time.delayedCall(delay, () =>
+      this.replayHistoryStep(index + 1)
+    );
   }
 
   drawBoard(game) {
@@ -486,13 +526,30 @@ class BoardScene extends Phaser.Scene {
     for (let row = 0; row < GAME_YMAX; row += 1) {
       for (let column = 0; column < GAME_XMAX; column += 1) {
         const cell = row * GAME_XMAX + column;
-        cellX[cell] = boardLeft + column * cellWidth + (row % 2 ? cellWidth / 2 : 0);
+        cellX[cell] =
+          boardLeft + column * cellWidth + (row % 2 ? cellWidth / 2 : 0);
         cellY[cell] = boardTop + row * cellHeight;
       }
     }
 
-    const vertexX = [cellWidth / 2, cellWidth, cellWidth, cellWidth / 2, 0, 0, cellWidth / 2];
-    const vertexY = [-bevel, bevel, cellHeight - bevel, cellHeight + bevel, cellHeight - bevel, bevel, -bevel];
+    const vertexX = [
+      cellWidth / 2,
+      cellWidth,
+      cellWidth,
+      cellWidth / 2,
+      0,
+      0,
+      cellWidth / 2,
+    ];
+    const vertexY = [
+      -bevel,
+      bevel,
+      cellHeight - bevel,
+      cellHeight + bevel,
+      cellHeight - bevel,
+      bevel,
+      -bevel,
+    ];
 
     this.areaHitPolygons = [];
     game.adat.forEach((area, areaIndex) => {
@@ -535,7 +592,10 @@ class BoardScene extends Phaser.Scene {
       const highlighted = this.highlightedAreas.includes(areaIndex);
 
       graphics
-        .fillStyle(highlighted ? 0x000000 : AREA_COLORS[area.arm] ?? 0x000000, 1)
+        .fillStyle(
+          highlighted ? 0x000000 : (AREA_COLORS[area.arm] ?? 0x000000),
+          1
+        )
         .lineStyle(4 * scale, highlighted ? 0xff0000 : 0x222244, 1)
         .beginPath()
         .moveTo(points[0].x, points[0].y);
@@ -576,7 +636,9 @@ class BoardScene extends Phaser.Scene {
 
   drawPlayerIndicators(game, layout) {
     const { scale } = layout;
-    const activePlayers = game.jun.filter((player) => game.player[player].area_tc > 0);
+    const activePlayers = game.jun.filter(
+      (player) => game.player[player].area_tc > 0
+    );
     const spacing = 100 * scale;
     const firstX =
       this.scale.width / 2 - ((activePlayers.length - 1) * spacing) / 2;
