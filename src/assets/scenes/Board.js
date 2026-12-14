@@ -1,8 +1,14 @@
 import Phaser from 'phaser';
-import { containsPoint } from '../features/utils';
-import { Game } from '../features/components/game';
-import { SOUND_MANIFEST } from '../features/resources/sound';
-import { addAreaDie, addPhaserButton, addPlayerIndicator } from './assets';
+import { Game } from '../components/game';
+import { SOUND_MANIFEST } from '../resources/sound';
+
+import {
+  addAreaDie,
+  containsPoint,
+  addPhaserButton,
+  addPlayerIndicator,
+} from '../utils';
+
 import {
   GAME_XMAX,
   GAME_YMAX,
@@ -12,7 +18,7 @@ import {
   CELL_HEIGHT,
   BOARD_TOP,
   AREA_COLORS,
-} from '../features/resources/constants';
+} from '../resources/constants';
 
 class BoardScene extends Phaser.Scene {
   constructor() {
@@ -668,19 +674,4 @@ class BoardScene extends Phaser.Scene {
   }
 }
 
-const canvas = document.getElementById('myCanvas');
-
-export const phaserGame = new Phaser.Game({
-  type: Phaser.CANVAS,
-  canvas,
-  width: VIEW_WIDTH,
-  height: VIEW_HEIGHT,
-  backgroundColor: '#ffffff',
-  scale: {
-    mode: Phaser.Scale.FIT,
-    autoCenter: Phaser.Scale.CENTER_BOTH,
-  },
-  fps: { target: 60 },
-  input: { touch: { capture: true } },
-  scene: [BoardScene],
-});
+export { BoardScene };
