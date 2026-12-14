@@ -1,17 +1,15 @@
-// Phaser-native rendering helpers for dice, buttons, and player indicators.
-// Territory outlines remain data driven from Game.adat in the Phaser scene.
-
-const darken = (color, amount) => {
+export const darken = (color, amount) => {
   const hex = color.toString(16).padStart(6, '0');
   const red = Math.floor(parseInt(hex.slice(0, 2), 16) * amount);
   const green = Math.floor(parseInt(hex.slice(2, 4), 16) * amount);
   const blue = Math.floor(parseInt(hex.slice(4, 6), 16) * amount);
+
   return Number(
     `0x${[red, green, blue].map((channel) => channel.toString(16).padStart(2, '0')).join('')}`
   );
 };
 
-const fillPolygon = (graphics, color, points) => {
+export const fillPolygon = (graphics, color, points) => {
   graphics.fillStyle(color, 1).beginPath().moveTo(points[0].x, points[0].y);
   points.slice(1).forEach((point) => graphics.lineTo(point.x, point.y));
   graphics.closePath().fillPath();
@@ -31,6 +29,7 @@ export function addAreaDie(scene, { x, y, size, color, value, scale = 1 }) {
   fillPolygon(graphics, color, [top, left, center, right]);
   fillPolygon(graphics, darken(color, 0.78), [left, center, bottom]);
   fillPolygon(graphics, darken(color, 0.62), [center, right, bottom]);
+
   graphics
     .lineStyle(1.5 * scale, 0x222244, 1)
     .beginPath()
@@ -56,5 +55,6 @@ export function addAreaDie(scene, { x, y, size, color, value, scale = 1 }) {
       strokeThickness: 1.5 * scale,
     })
     .setOrigin(0.5);
+
   return [graphics, label];
 }

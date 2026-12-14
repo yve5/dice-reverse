@@ -4,6 +4,7 @@ export function addPhaserButton(scene, label, x, y, onClick) {
     .rectangle(x, y, 140 * scale, 54 * scale, 0xe7e7e7)
     .setStrokeStyle(2 * scale, 0x222244)
     .setInteractive({ useHandCursor: true });
+
   const text = scene.add
     .text(x, y, label, {
       color: '#111111',
@@ -20,5 +21,6 @@ export function addPhaserButton(scene, label, x, y, onClick) {
     background.setFillStyle(0xffffff);
     if (pointer.getDistance() < 12) onClick();
   });
+
   return [background, text];
 }
