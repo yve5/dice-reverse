@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { Game } from '../components/game';
+import { Game } from '../components/Game';
 import { SOUND_MANIFEST } from '../resources/sound';
 
 import {
@@ -102,10 +102,12 @@ class BoardScene extends Phaser.Scene {
     for (let count = 2; count <= 8; count += 1) {
       const selected = this.gameState.pmax === count;
       const x = VIEW_WIDTH / 2 + (count - 5) * 70;
+
       const background = this.add
         .rectangle(x, 600, 48, 48, selected ? 0x222244 : 0xe7e7e7)
         .setStrokeStyle(2, 0x222244)
         .setInteractive({ useHandCursor: true });
+
       const text = this.add
         .text(x, 600, String(count), {
           color: selected ? '#ffffff' : '#111111',
@@ -118,14 +120,16 @@ class BoardScene extends Phaser.Scene {
       background.on('pointerover', () => {
         if (this.gameState.pmax !== count) background.setFillStyle(0xffffff);
       });
+
       background.on('pointerout', () => {
         background.setFillStyle(
           this.gameState.pmax === count ? 0x222244 : 0xe7e7e7
         );
       });
+
       background.on('pointerup', (pointer) => {
         if (pointer.getDistance() < 12) {
-          this.gameState.set_player_count(count);
+          this.gameState.setPlayerCount(count);
           this.showTitle();
         }
       });
@@ -178,8 +182,8 @@ class BoardScene extends Phaser.Scene {
     this.historyMode = false;
     const playerCount = this.gameState.pmax;
     this.gameState = new Game();
-    this.gameState.set_player_count(playerCount);
-    this.gameState.make_map();
+    this.gameState.setPlayerCount(playerCount);
+    this.gameState.makeMap();
     this.started = false;
     this.turnPhase = 'preview';
     this.highlightedAreas = [];
@@ -194,24 +198,28 @@ class BoardScene extends Phaser.Scene {
   }
 
   startGame() {
-    this.gameState.start_game();
+    this.gameState.startGame();
     this.started = true;
     this.startPlayerTurn();
   }
 
   endTurn() {
-    if (this.turnPhase === 'human') this.startSupply();
+    if (this.turnPhase === 'human') {
+      this.startSupply();
+    }
   }
 
   startPlayerTurn() {
-    if (!this.started) return;
+    if (!this.started) {
+      return;
+    }
     this.clearTurnTimer();
     this.turnPhase = 'starting';
     this.selectedArea = -1;
     this.highlightedAreas = [];
     BoardScene.clearObjects(this.uiObjects);
     this.drawGameState();
-    if (this.gameState.get_pn() === this.gameState.user) {
+    if (this.gameState.getCurrentPlayer() === this.gameState.user) {
       this.startHumanTurn();
     } else {
       this.startComputerTurn();
@@ -235,7 +243,7 @@ class BoardScene extends Phaser.Scene {
 
   startComputerTurn() {
     this.turnPhase = 'computer';
-    const noAttack = this.gameState.com_thinking();
+    const noAttack = this.gameState.chooseComputerAttack();
     if (noAttack === 0) {
       this.startSupply();
       return;
@@ -258,7 +266,7 @@ class BoardScene extends Phaser.Scene {
     this.selectedArea = -1;
     this.highlightedAreas = [];
     BoardScene.clearObjects(this.uiObjects);
-    this.gameState.start_reinforcement();
+    this.gameState.startReinforcement();
     this.drawGameState();
     this.addUiText('Reinforcing territories…', VIEW_WIDTH / 2, 688, {
       fontFamily: 'Roboto, Arial, sans-serif',
@@ -268,10 +276,12 @@ class BoardScene extends Phaser.Scene {
   }
 
   placeSupplyDie() {
-    if (!this.started || this.turnPhase !== 'supply') return;
-    const area = this.gameState.place_reinforcement();
+    if (!this.started || this.turnPhase !== 'supply') {
+      return;
+    }
+    const area = this.gameState.placeReinforcement();
     if (area < 0) {
-      this.gameState.next_player();
+      this.gameState.nextPlayer();
       this.startPlayerTurn();
       return;
     }
@@ -280,7 +290,10 @@ class BoardScene extends Phaser.Scene {
   }
 
   handleBoardPointerDown(pointer) {
-    if (this.turnPhase !== 'human') return;
+    if (this.turnPhase !== 'human') {
+      return;
+    }
+
     let area = -1;
     for (let i = this.areaHitPolygons.length - 1; i >= 0; i -= 1) {
       const polygon = this.areaHitPolygons[i];
@@ -289,11 +302,15 @@ class BoardScene extends Phaser.Scene {
         break;
       }
     }
-    if (area < 0) return;
+    if (area < 0) {
+      return;
+    }
 
-    const player = this.gameState.get_pn();
+    const player = this.gameState.getCurrentPlayer();
     if (this.selectedArea < 0) {
-      if (!this.gameState.select_attack_from(area, player)) return;
+      if (!this.gameState.selectAttackFrom(area, player)) {
+        return;
+      }
       this.selectedArea = area;
       this.highlightedAreas = [area];
       this.playGameSound('click');
@@ -306,7 +323,9 @@ class BoardScene extends Phaser.Scene {
       this.drawGameState();
       return;
     }
-    if (!this.gameState.select_attack_target(area, player)) return;
+    if (!this.gameState.select_attack_target(area, player)) {
+      return;
+    }
     this.highlightedAreas = [this.selectedArea, area];
     this.playGameSound('click');
     this.drawGameState();
@@ -318,7 +337,7 @@ class BoardScene extends Phaser.Scene {
     this.turnPhase = 'battle';
     this.selectedArea = -1;
     this.highlightedAreas = [];
-    this.gameState.prepare_battle();
+    this.gameState.prepareBattle();
     this.drawGameState();
     BoardScene.clearObjects(this.uiObjects);
     this.playGameSound('dice');
@@ -367,7 +386,7 @@ class BoardScene extends Phaser.Scene {
 
   resolveBattle() {
     this.clearTurnTimer();
-    const outcome = this.gameState.resolve_battle();
+    const outcome = this.gameState.resolveBattle();
     this.playGameSound(outcome.defeat > 0 ? 'success' : 'fail');
     this.highlightedAreas = [];
     this.turnPhase = 'resolving';
@@ -479,7 +498,7 @@ class BoardScene extends Phaser.Scene {
     this.historyMode = true;
     this.turnPhase = 'history';
     BoardScene.clearObjects(this.uiObjects);
-    this.gameState.restore_history_start();
+    this.gameState.restoreHistoryStart();
     this.drawGameState();
     this.addUiText('HISTORY', VIEW_WIDTH / 2, 28, {
       fontSize: '22px',
@@ -502,9 +521,9 @@ class BoardScene extends Phaser.Scene {
 
     const entry = this.gameState.his[index];
     if (entry.to === 0) {
-      this.gameState.replay_reinforcement(index);
+      this.gameState.replayReinforcement(index);
     } else {
-      const replay = this.gameState.replay_attack(index);
+      const replay = this.gameState.replayAttack(index);
       this.playGameSound(replay.success ? 'success' : 'fail');
     }
     this.drawGameState();

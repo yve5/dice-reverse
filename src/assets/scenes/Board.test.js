@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BoardScene } from './Board';
-import { Game } from '../components/game';
+import { Game } from '../components/Game';
 import { SOUND_MANIFEST } from '../resources/sound';
 
 vi.mock('phaser', () => ({
@@ -28,7 +28,13 @@ const makeScene = () => {
   scene.input = { on: vi.fn() };
   scene.load = { audio: vi.fn() };
   scene.sound = { play: vi.fn() };
-  scene.time = { delayedCall: vi.fn((delay, callback) => ({ delay, callback, remove: vi.fn() })) };
+  scene.time = {
+    delayedCall: vi.fn((delay, callback) => ({
+      delay,
+      callback,
+      remove: vi.fn(),
+    })),
+  };
   scene.tweens = { killAll: vi.fn(), add: vi.fn() };
   scene.started = true;
   scene.gameState = new Game();
@@ -88,14 +94,22 @@ describe('BoardScene setup and shared helpers', () => {
     scene.load = { audio: vi.fn() };
     scene.preload();
     expect(scene.soundsEnabled).toBe(true);
-    expect(scene.load.audio.mock.calls).toEqual(SOUND_MANIFEST.map(({ id, src }) => [id, src]));
+    expect(scene.load.audio.mock.calls).toEqual(
+      SOUND_MANIFEST.map(({ id, src }) => [id, src])
+    );
 
     scene.cameras = { main: { setBackgroundColor: vi.fn() } };
     scene.input = { on: vi.fn() };
     scene.showTitle = vi.fn();
     scene.create();
-    expect(scene.cameras.main.setBackgroundColor).toHaveBeenCalledWith('#ffffff');
-    expect(scene.input.on).toHaveBeenCalledWith('pointerdown', scene.handleBoardPointerDown, scene);
+    expect(scene.cameras.main.setBackgroundColor).toHaveBeenCalledWith(
+      '#ffffff'
+    );
+    expect(scene.input.on).toHaveBeenCalledWith(
+      'pointerdown',
+      scene.handleBoardPointerDown,
+      scene
+    );
     expect(scene.showTitle).toHaveBeenCalledOnce();
     expect(scene.gameState).toBeInstanceOf(Game);
   });
@@ -163,7 +177,9 @@ describe('BoardScene setup and shared helpers', () => {
 
     scene.addButton('TEST', 10, 20, onClick);
     const buttonBackground = scene.uiObjects[0];
-    const pointerUp = Object.fromEntries(buttonBackground.on.mock.calls).pointerup;
+    const pointerUp = Object.fromEntries(
+      buttonBackground.on.mock.calls
+    ).pointerup;
     pointerUp({ getDistance: () => 4 });
 
     expect(scene.sound.play).toHaveBeenCalledWith('button', { volume: 0.5 });
@@ -175,15 +191,23 @@ describe('BoardScene title and turn flow', () => {
   it('draws the title selector and responds to player count and button clicks', () => {
     const scene = makeScene();
     const added = [];
-    scene.add.rectangle = vi.fn(() => { const object = makeDisplayObject(); added.push(object); return object; });
+    scene.add.rectangle = vi.fn(() => {
+      const object = makeDisplayObject();
+      added.push(object);
+      return object;
+    });
     scene.add.text = vi.fn(() => makeDisplayObject());
-    scene.addButton = vi.fn((label, x, y, onClick) => { scene.lastButton = { label, onClick }; });
+    scene.addButton = vi.fn((label, x, y, onClick) => {
+      scene.lastButton = { label, onClick };
+    });
     scene.showTitle();
     expect(scene.turnPhase).toBe('title');
     expect(scene.started).toBe(false);
     expect(scene.gameState).toBeDefined();
     expect(scene.add.rectangle).toHaveBeenCalledTimes(7);
-    const calls = added.map((background) => Object.fromEntries(background.on.mock.calls));
+    const calls = added.map((background) =>
+      Object.fromEntries(background.on.mock.calls)
+    );
     calls[0].pointerover();
     expect(added[0].setFillStyle).toHaveBeenCalledWith(0xffffff);
     calls[0].pointerout();
@@ -205,8 +229,12 @@ describe('BoardScene title and turn flow', () => {
     scene.addButton = vi.fn();
     scene.addUiText = vi.fn();
     scene.showTitle();
-    const rectangles = scene.add.rectangle.mock.results.map(({ value }) => value);
-    const handlers = rectangles.map((item) => Object.fromEntries(item.on.mock.calls));
+    const rectangles = scene.add.rectangle.mock.results.map(
+      ({ value }) => value
+    );
+    const handlers = rectangles.map((item) =>
+      Object.fromEntries(item.on.mock.calls)
+    );
     handlers[2].pointerover();
     expect(rectangles[2].setFillStyle).not.toHaveBeenCalled();
     handlers[2].pointerout();
@@ -218,7 +246,9 @@ describe('BoardScene title and turn flow', () => {
   it('shows a preview and allows a new preview or a game start', () => {
     const scene = makeScene();
     scene.gameState.pmax = 3;
-    scene.addButton = vi.fn((label, x, y, onClick) => scene.callbacks.push(onClick));
+    scene.addButton = vi.fn((label, x, y, onClick) =>
+      scene.callbacks.push(onClick)
+    );
     scene.callbacks = [];
     scene.drawGameState = vi.fn();
     scene.showPreview();
@@ -228,12 +258,14 @@ describe('BoardScene title and turn flow', () => {
     scene.callbacks[1]();
     expect(scene.turnPhase).toBe('preview');
     scene.callbacks = [];
-    scene.addButton.mockImplementation((label, x, y, onClick) => scene.callbacks.push(onClick));
+    scene.addButton.mockImplementation((label, x, y, onClick) =>
+      scene.callbacks.push(onClick)
+    );
     scene.showPreview();
-    scene.gameState.start_game = vi.fn();
+    scene.gameState.startGame = vi.fn();
     scene.startPlayerTurn = vi.fn();
     scene.callbacks[0]();
-    expect(scene.gameState.start_game).toHaveBeenCalledOnce();
+    expect(scene.gameState.startGame).toHaveBeenCalledOnce();
     expect(scene.started).toBe(true);
     expect(scene.startPlayerTurn).toHaveBeenCalledOnce();
   });
@@ -254,7 +286,7 @@ describe('BoardScene title and turn flow', () => {
     scene.drawGameState = vi.fn();
     scene.addUiText = vi.fn();
     scene.addButton = vi.fn();
-    scene.gameState.get_pn = vi.fn(() => scene.gameState.user);
+    scene.gameState.getCurrentPlayer = vi.fn(() => scene.gameState.user);
     scene.startPlayerTurn();
     expect(scene.turnPhase).toBe('human');
     scene.startHumanTurn();
@@ -264,7 +296,9 @@ describe('BoardScene title and turn flow', () => {
     scene.startHumanTurn();
     expect(scene.sound.play).toHaveBeenCalledWith('myturn', { volume: 0.5 });
     let endTurnAction;
-    scene.addButton = vi.fn((label, x, y, callback) => { endTurnAction = callback; });
+    scene.addButton = vi.fn((label, x, y, callback) => {
+      endTurnAction = callback;
+    });
     scene.endTurn = vi.fn();
     scene.startHumanTurn();
     endTurnAction();
@@ -274,17 +308,19 @@ describe('BoardScene title and turn flow', () => {
     scene.startPlayerTurn();
     expect(scene.turnPhase).toBe('human');
     scene.started = true;
-    scene.gameState.get_pn.mockReturnValue(1);
-    scene.gameState.com_thinking = vi.fn(() => 0);
+    scene.gameState.getCurrentPlayer.mockReturnValue(1);
+    scene.gameState.chooseComputerAttack = vi.fn(() => 0);
     scene.startSupply = vi.fn();
     scene.startPlayerTurn();
     expect(scene.turnPhase).toBe('computer');
     expect(scene.startSupply).toHaveBeenCalledOnce();
 
-    scene.gameState.com_thinking.mockReturnValue(1);
+    scene.gameState.chooseComputerAttack.mockReturnValue(1);
     scene.gameState.area_from = 2;
     scene.gameState.area_to = 3;
-    scene.scheduleTurn = vi.fn((delay, callback) => { scene.pending = callback; });
+    scene.scheduleTurn = vi.fn((delay, callback) => {
+      scene.pending = callback;
+    });
     scene.startPlayerTurn();
     expect(scene.highlightedAreas).toEqual([2]);
     scene.pending();
@@ -297,29 +333,31 @@ describe('BoardScene title and turn flow', () => {
     const scene = makeScene();
     scene.drawGameState = vi.fn();
     scene.addUiText = vi.fn();
-    scene.gameState.start_reinforcement = vi.fn();
-    scene.scheduleTurn = vi.fn((delay, callback) => { scene.pending = callback; });
+    scene.gameState.startReinforcement = vi.fn();
+    scene.scheduleTurn = vi.fn((delay, callback) => {
+      scene.pending = callback;
+    });
     scene.startSupply();
     expect(scene.turnPhase).toBe('supply');
-    expect(scene.gameState.start_reinforcement).toHaveBeenCalledOnce();
+    expect(scene.gameState.startReinforcement).toHaveBeenCalledOnce();
     scene.started = false;
-    scene.gameState.place_reinforcement = vi.fn();
+    scene.gameState.placeReinforcement = vi.fn();
     scene.placeSupplyDie();
-    expect(scene.gameState.place_reinforcement).not.toHaveBeenCalled();
+    expect(scene.gameState.placeReinforcement).not.toHaveBeenCalled();
     scene.started = true;
-    scene.gameState.place_reinforcement = vi.fn(() => 4);
+    scene.gameState.placeReinforcement = vi.fn(() => 4);
     scene.pending();
     expect(scene.drawGameState).toHaveBeenCalled();
     expect(scene.pending).toBeTypeOf('function');
-    scene.gameState.place_reinforcement.mockReturnValue(-1);
-    scene.gameState.next_player = vi.fn();
+    scene.gameState.placeReinforcement.mockReturnValue(-1);
+    scene.gameState.nextPlayer = vi.fn();
     scene.startPlayerTurn = vi.fn();
     scene.pending();
-    expect(scene.gameState.next_player).toHaveBeenCalledOnce();
+    expect(scene.gameState.nextPlayer).toHaveBeenCalledOnce();
     expect(scene.startPlayerTurn).toHaveBeenCalledOnce();
     scene.turnPhase = 'human';
     scene.placeSupplyDie();
-    expect(scene.gameState.place_reinforcement).toHaveBeenCalledTimes(2);
+    expect(scene.gameState.placeReinforcement).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -328,22 +366,40 @@ describe('BoardScene pointer input and battle presentation', () => {
     const scene = makeScene();
     scene.turnPhase = 'human';
     scene.areaHitPolygons = [
-      [{ x: 10, y: 10 }, { x: 20, y: 10 }, { x: 20, y: 20 }, { x: 10, y: 20 }],
-      [{ x: 0, y: 0 }, { x: 5, y: 0 }, { x: 5, y: 5 }, { x: 0, y: 5 }],
+      [
+        { x: 10, y: 10 },
+        { x: 20, y: 10 },
+        { x: 20, y: 20 },
+        { x: 10, y: 20 },
+      ],
+      [
+        { x: 0, y: 0 },
+        { x: 5, y: 0 },
+        { x: 5, y: 5 },
+        { x: 0, y: 5 },
+      ],
     ];
-    scene.gameState.get_pn = vi.fn(() => 0);
-    scene.gameState.select_attack_from = vi.fn(() => true);
+    scene.gameState.getCurrentPlayer = vi.fn(() => 0);
+    scene.gameState.selectAttackFrom = vi.fn(() => true);
     scene.gameState.select_attack_target = vi.fn(() => false);
     scene.drawGameState = vi.fn();
     scene.handleBoardPointerDown({ x: 50, y: 50 });
     expect(scene.selectedArea).toBe(-1);
 
-    scene.areaHitPolygons = [null, [{ x: 0, y: 0 }, { x: 5, y: 0 }, { x: 5, y: 5 }, { x: 0, y: 5 }]];
-    scene.gameState.select_attack_from.mockReturnValue(false);
+    scene.areaHitPolygons = [
+      null,
+      [
+        { x: 0, y: 0 },
+        { x: 5, y: 0 },
+        { x: 5, y: 5 },
+        { x: 0, y: 5 },
+      ],
+    ];
+    scene.gameState.selectAttackFrom.mockReturnValue(false);
     scene.handleBoardPointerDown({ x: 1, y: 1 });
     expect(scene.selectedArea).toBe(-1);
 
-    scene.gameState.select_attack_from.mockReturnValue(true);
+    scene.gameState.selectAttackFrom.mockReturnValue(true);
     scene.handleBoardPointerDown({ x: 1, y: 1 });
     expect(scene.selectedArea).toBe(1);
     scene.handleBoardPointerDown({ x: 1, y: 1 });
@@ -364,22 +420,39 @@ describe('BoardScene pointer input and battle presentation', () => {
   it('prepares a battle, displays both roll states, and resolves its delayed result', () => {
     const scene = makeScene();
     scene.gameState.battle = [
-      { arm: 0, dmax: 1, usedice: [0, 1, 2, 3, 4, 5, 6, 7], deme: Array(8).fill(0), sum: 3 },
-      { arm: 1, dmax: 8, usedice: Array(8).fill(0), deme: Array(8).fill(0), sum: 4 },
+      {
+        arm: 0,
+        dmax: 1,
+        usedice: [0, 1, 2, 3, 4, 5, 6, 7],
+        deme: Array(8).fill(0),
+        sum: 3,
+      },
+      {
+        arm: 1,
+        dmax: 8,
+        usedice: Array(8).fill(0),
+        deme: Array(8).fill(0),
+        sum: 4,
+      },
     ];
     scene.drawGameState = vi.fn();
     scene.resolveBattle = vi.fn();
-    scene.scheduleTurn = vi.fn((delay, callback) => { scene.pending = callback; });
-    scene.gameState.prepare_battle = vi.fn();
+    scene.scheduleTurn = vi.fn((delay, callback) => {
+      scene.pending = callback;
+    });
+    scene.gameState.prepareBattle = vi.fn();
     scene.showBattleRoll(false);
     expect(scene.add.rectangle).toHaveBeenCalled();
     expect(scene.turnPhase).toBe('title');
     scene.startBattle();
     expect(scene.turnPhase).toBe('battle');
-    expect(scene.gameState.prepare_battle).toHaveBeenCalledOnce();
+    expect(scene.gameState.prepareBattle).toHaveBeenCalledOnce();
     expect(scene.scheduleTurn).toHaveBeenCalledWith(850, expect.any(Function));
     scene.pending();
-    expect(scene.scheduleTurn).toHaveBeenLastCalledWith(650, expect.any(Function));
+    expect(scene.scheduleTurn).toHaveBeenLastCalledWith(
+      650,
+      expect.any(Function)
+    );
     scene.pending();
     expect(scene.resolveBattle).toHaveBeenCalledOnce();
   });
@@ -387,15 +460,42 @@ describe('BoardScene pointer input and battle presentation', () => {
   it('shows final and rolling dice, skipping dice already used beyond the maximum', () => {
     const scene = makeScene();
     scene.gameState.battle = [
-      { arm: 50, dmax: 2, usedice: [0, 1, 2, 3, 4, 5, 6, 7], deme: [0, 1, 2, 3, 4, 5, 0, 1], sum: 8 },
-      { arm: 0, dmax: 0, usedice: Array(8).fill(0), deme: Array(8).fill(0), sum: 0 },
+      {
+        arm: 50,
+        dmax: 2,
+        usedice: [0, 1, 2, 3, 4, 5, 6, 7],
+        deme: [0, 1, 2, 3, 4, 5, 0, 1],
+        sum: 8,
+      },
+      {
+        arm: 0,
+        dmax: 0,
+        usedice: Array(8).fill(0),
+        deme: Array(8).fill(0),
+        sum: 0,
+      },
     ];
     scene.showBattleRoll(true);
     expect(scene.uiObjects.length).toBeGreaterThan(0);
-    expect(scene.add.text).toHaveBeenCalledWith(260, 480, 'TOTAL 8', expect.any(Object));
-    expect(scene.add.text).toHaveBeenCalledWith(580, 480, 'TOTAL 0', expect.any(Object));
+    expect(scene.add.text).toHaveBeenCalledWith(
+      260,
+      480,
+      'TOTAL 8',
+      expect.any(Object)
+    );
+    expect(scene.add.text).toHaveBeenCalledWith(
+      580,
+      480,
+      'TOTAL 0',
+      expect.any(Object)
+    );
     scene.showBattleRoll(false);
-    expect(scene.add.text).toHaveBeenCalledWith(260, 480, 'ROLLING…', expect.any(Object));
+    expect(scene.add.text).toHaveBeenCalledWith(
+      260,
+      480,
+      'ROLLING…',
+      expect.any(Object)
+    );
   });
 
   it('routes battle outcomes to game over, victory, or the next player turn', () => {
@@ -403,14 +503,26 @@ describe('BoardScene pointer input and battle presentation', () => {
     scene.drawGameState = vi.fn();
     scene.startPlayerTurn = vi.fn();
     scene.showEndScreen = vi.fn();
-    scene.gameState.resolve_battle = vi.fn(() => ({ defeat: 1, humanEliminated: true, activePlayers: 1 }));
+    scene.gameState.resolveBattle = vi.fn(() => ({
+      defeat: 1,
+      humanEliminated: true,
+      activePlayers: 1,
+    }));
     scene.resolveBattle();
     expect(scene.playGameSound).toBeDefined();
     expect(scene.showEndScreen).toHaveBeenCalledWith('gameover');
-    scene.gameState.resolve_battle.mockReturnValue({ defeat: 0, humanEliminated: false, activePlayers: 1 });
+    scene.gameState.resolveBattle.mockReturnValue({
+      defeat: 0,
+      humanEliminated: false,
+      activePlayers: 1,
+    });
     scene.resolveBattle();
     expect(scene.showEndScreen).toHaveBeenLastCalledWith('win');
-    scene.gameState.resolve_battle.mockReturnValue({ defeat: 0, humanEliminated: false, activePlayers: 2 });
+    scene.gameState.resolveBattle.mockReturnValue({
+      defeat: 0,
+      humanEliminated: false,
+      activePlayers: 2,
+    });
     scene.resolveBattle();
     expect(scene.startPlayerTurn).toHaveBeenCalledOnce();
   });
@@ -425,7 +537,9 @@ describe('BoardScene end screens and history', () => {
     const panel = scene.add.rectangle.mock.results.at(-1).value;
     const message = scene.add.text.mock.results.at(-1).value;
     expect(scene.turnPhase).toBe('gameover');
-    expect(scene.tweens.add).toHaveBeenCalledWith(expect.objectContaining({ targets: panel }));
+    expect(scene.tweens.add).toHaveBeenCalledWith(
+      expect.objectContaining({ targets: panel })
+    );
     scene.tweens.add.mock.calls[0][0].onComplete();
     scene.tweens.add.mock.calls[1][0].onComplete();
     expect(buttons.map(([label]) => label)).toEqual(['TITLE', 'HISTORY']);
@@ -440,19 +554,32 @@ describe('BoardScene end screens and history', () => {
 
   it('animates a win and schedules the clear sound and history button', () => {
     const scene = makeScene();
-    scene.addButton = vi.fn((label, x, y, callback) => { scene.historyButton = callback; });
+    scene.addButton = vi.fn((label, x, y, callback) => {
+      scene.historyButton = callback;
+    });
     scene.showEndScreen('win');
     expect(scene.turnPhase).toBe('win');
     scene.tweens.add.mock.calls[0][0].onComplete();
-    expect(scene.time.delayedCall).toHaveBeenCalledWith(333, expect.any(Function));
-    expect(scene.time.delayedCall).toHaveBeenCalledWith(1333, expect.any(Function));
+    expect(scene.time.delayedCall).toHaveBeenCalledWith(
+      333,
+      expect.any(Function)
+    );
+    expect(scene.time.delayedCall).toHaveBeenCalledWith(
+      1333,
+      expect.any(Function)
+    );
     scene.time.delayedCall.mock.calls[0][1]();
     expect(scene.sound.play).not.toHaveBeenCalled();
     scene.soundsEnabled = true;
     scene.time.delayedCall.mock.calls[0][1]();
     expect(scene.sound.play).toHaveBeenCalledWith('clear', { volume: 0.5 });
     scene.time.delayedCall.mock.calls[1][1]();
-    expect(scene.addButton).toHaveBeenCalledWith('HISTORY', expect.any(Number), expect.any(Number), expect.any(Function));
+    expect(scene.addButton).toHaveBeenCalledWith(
+      'HISTORY',
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Function)
+    );
     scene.showHistory = vi.fn();
     scene.historyButton();
     expect(scene.showHistory).toHaveBeenCalledOnce();
@@ -460,11 +587,16 @@ describe('BoardScene end screens and history', () => {
 
   it('restores and replays history entries with the correct delays and sounds', () => {
     const scene = makeScene();
-    scene.gameState.restore_history_start = vi.fn();
+    scene.gameState.restoreHistoryStart = vi.fn();
     scene.gameState.his_c = 3;
-    scene.gameState.his = [{ from: 1, to: 0 }, { from: 2, to: 3 }, { from: 4, to: 5 }];
-    scene.gameState.replay_reinforcement = vi.fn();
-    scene.gameState.replay_attack = vi.fn()
+    scene.gameState.his = [
+      { from: 1, to: 0 },
+      { from: 2, to: 3 },
+      { from: 4, to: 5 },
+    ];
+    scene.gameState.replayReinforcement = vi.fn();
+    scene.gameState.replayAttack = vi
+      .fn()
       .mockReturnValueOnce({ success: false })
       .mockReturnValueOnce({ success: true });
     scene.soundsEnabled = true;
@@ -472,14 +604,14 @@ describe('BoardScene end screens and history', () => {
     scene.addButton = vi.fn();
     scene.showHistory();
     expect(scene.historyMode).toBe(true);
-    expect(scene.gameState.restore_history_start).toHaveBeenCalledOnce();
-    expect(scene.gameState.replay_reinforcement).toHaveBeenCalledWith(0);
+    expect(scene.gameState.restoreHistoryStart).toHaveBeenCalledOnce();
+    expect(scene.gameState.replayReinforcement).toHaveBeenCalledWith(0);
     expect(scene.historyTimer.delay).toBe(16);
     scene.historyTimer.callback();
-    expect(scene.gameState.replay_attack).toHaveBeenCalledWith(1);
+    expect(scene.gameState.replayAttack).toHaveBeenCalledWith(1);
     expect(scene.historyTimer.delay).toBe(250);
     scene.historyTimer.callback();
-    expect(scene.gameState.replay_attack).toHaveBeenCalledWith(2);
+    expect(scene.gameState.replayAttack).toHaveBeenCalledWith(2);
     expect(scene.sound.play).toHaveBeenCalledWith('success', { volume: 0.5 });
     scene.historyTimer.callback();
     expect(scene.historyTimer).toBeNull();
@@ -490,10 +622,12 @@ describe('BoardScene end screens and history', () => {
   it('opens the title or top page from history controls', () => {
     const scene = makeScene();
     scene.gameState.his_c = 0;
-    scene.gameState.restore_history_start = vi.fn();
+    scene.gameState.restoreHistoryStart = vi.fn();
     scene.drawGameState = vi.fn();
     const callbacks = [];
-    scene.addButton = vi.fn((label, x, y, callback) => callbacks.push(callback));
+    scene.addButton = vi.fn((label, x, y, callback) =>
+      callbacks.push(callback)
+    );
     scene.showHistory();
     callbacks[0]();
     expect(scene.turnPhase).toBe('title');
@@ -547,7 +681,13 @@ describe('BoardScene rendering', () => {
         { area_tc: 2, stock: 1 },
       ],
     };
-    const layout = { cellX: [100], cellY: [100], cellWidth: 20, cellHeight: 18, scale: 0.5 };
+    const layout = {
+      cellX: [100],
+      cellY: [100],
+      cellWidth: 20,
+      cellHeight: 18,
+      scale: 0.5,
+    };
     scene.drawAreaDice(game, layout);
     expect(scene.boardObjects.length).toBeGreaterThan(0);
     const before = scene.boardObjects.length;
