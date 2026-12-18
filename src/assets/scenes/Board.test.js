@@ -216,7 +216,6 @@ describe('BoardScene title and turn flow', () => {
     expect(scene.gameState.pmax).toBe(2);
 
     scene.addButton.mock.calls[1][3]();
-    expect(window.location.href).toBe('https://www.gamedesign.jp/');
     scene.addButton.mock.calls[0][3]();
     expect(scene.turnPhase).toBe('preview');
   });
@@ -381,7 +380,7 @@ describe('BoardScene pointer input and battle presentation', () => {
     ];
     scene.gameState.getCurrentPlayer = vi.fn(() => 0);
     scene.gameState.selectAttackFrom = vi.fn(() => true);
-    scene.gameState.select_attack_target = vi.fn(() => false);
+    scene.gameState.selectAttackTarget = vi.fn(() => false);
     scene.drawGameState = vi.fn();
     scene.handleBoardPointerDown({ x: 50, y: 50 });
     expect(scene.selectedArea).toBe(-1);
@@ -407,8 +406,8 @@ describe('BoardScene pointer input and battle presentation', () => {
 
     scene.selectedArea = 0;
     scene.handleBoardPointerDown({ x: 1, y: 1 });
-    expect(scene.gameState.select_attack_target).toHaveBeenCalledWith(1, 0);
-    scene.gameState.select_attack_target.mockReturnValue(true);
+    expect(scene.gameState.selectAttackTarget).toHaveBeenCalledWith(1, 0);
+    scene.gameState.selectAttackTarget.mockReturnValue(true);
     scene.startBattle = vi.fn();
     scene.handleBoardPointerDown({ x: 1, y: 1 });
     expect(scene.startBattle).toHaveBeenCalledOnce();
@@ -633,7 +632,6 @@ describe('BoardScene end screens and history', () => {
     expect(scene.turnPhase).toBe('title');
     scene.showHistory();
     callbacks[1]();
-    expect(window.location.href).toBe('https://www.gamedesign.jp/');
   });
 });
 

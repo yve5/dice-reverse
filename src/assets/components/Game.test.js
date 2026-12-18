@@ -6,6 +6,7 @@ const makeBattleFixture = (thirdTerritory = false) => {
   const game = new Game();
   game.pmax = 2;
   game.jun = [0, 1];
+
   game.player = Array.from({ length: 8 }, () => ({
     area_c: 0,
     area_tc: 0,
@@ -23,6 +24,7 @@ const makeBattleFixture = (thirdTerritory = false) => {
       game.his_dice[index] = dice;
     }
   );
+
   game.adat[1].join[2] = 1;
   game.adat[2].join[1] = 1;
   if (thirdTerritory) {
@@ -74,7 +76,7 @@ describe('shared game behavior used by CreateJS and Phaser', () => {
   it('keeps attack selection, victory state, and successful history replay aligned', () => {
     const game = makeBattleFixture();
     game.selectAttackFrom(1, 0);
-    expect(game.select_attack_target(2, 0)).toBe(true);
+    expect(game.selectAttackTarget(2, 0)).toBe(true);
     game.battle[0].sum = 18;
     game.battle[1].sum = 7;
 
@@ -97,7 +99,7 @@ describe('shared game behavior used by CreateJS and Phaser', () => {
   it('keeps failed attacks, elimination state, and failed replay aligned', () => {
     const game = makeBattleFixture(true);
     game.selectAttackFrom(1, 0);
-    expect(game.select_attack_target(2, 0)).toBe(true);
+    expect(game.selectAttackTarget(2, 0)).toBe(true);
     game.battle[0].sum = 4;
     game.battle[1].sum = 20;
 
@@ -123,7 +125,7 @@ describe('shared game behavior used by CreateJS and Phaser', () => {
     const game = makeBattleFixture();
     game.adat[2].dice = 4;
     game.selectAttackFrom(2, 1);
-    expect(game.select_attack_target(1, 1)).toBe(true);
+    expect(game.selectAttackTarget(1, 1)).toBe(true);
     game.battle[0].sum = 20;
     game.battle[1].sum = 3;
 
@@ -199,16 +201,16 @@ describe('shared game behavior used by CreateJS and Phaser', () => {
     expect(game.canAttackTarget(1, 1, 0)).toBe(false);
     expect(game.canAttackTarget(1, 2, 1)).toBe(false);
     game.adat[2].join[1] = 0;
-    expect(game.select_attack_target(2, 0)).toBe(false);
+    expect(game.selectAttackTarget(2, 0)).toBe(false);
     game.adat[2].join[1] = 1;
-    expect(game.select_attack_target(2, 0)).toBe(true);
+    expect(game.selectAttackTarget(2, 0)).toBe(true);
     expect(game.area_to).toBe(2);
   });
 
   it('rolls and sums only the attacking and defending dice available to each side', () => {
     const game = makeBattleFixture();
     game.selectAttackFrom(1, 0);
-    game.select_attack_target(2, 0);
+    game.selectAttackTarget(2, 0);
     let randomCall = 0;
     const random = vi.spyOn(Math, 'random').mockImplementation(() => {
       randomCall += 1;

@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import { Game } from '../components/Game';
 import { SOUND_MANIFEST } from '../resources/sound';
-
 import {
   addAreaDie,
   containsPoint,
@@ -12,11 +11,11 @@ import {
 import {
   GAME_XMAX,
   GAME_YMAX,
-  VIEW_WIDTH,
-  VIEW_HEIGHT,
-  CELL_WIDTH,
-  CELL_HEIGHT,
   BOARD_TOP,
+  VIEW_WIDTH,
+  CELL_WIDTH,
+  VIEW_HEIGHT,
+  CELL_HEIGHT,
   AREA_COLORS,
 } from '../resources/constants';
 
@@ -34,7 +33,6 @@ class BoardScene extends Phaser.Scene {
   }
 
   preload() {
-    // Let Phaser unlock the audio context after the first user interaction.
     this.soundsEnabled = true;
     SOUND_MANIFEST.forEach(({ id, src }) => this.load.audio(id, src));
   }
@@ -161,17 +159,17 @@ class BoardScene extends Phaser.Scene {
     this.turnPhase = 'title';
     this.highlightedAreas = [];
     this.selectedArea = -1;
+
     BoardScene.clearObjects(this.boardObjects);
     BoardScene.clearObjects(this.uiObjects);
+
     this.addUiText('DICE REVERSE', VIEW_WIDTH / 2, 300, {
       fontSize: '48px',
       fontStyle: 'bold',
     });
+
     this.addPlayerCountSelector();
     this.addButton('START', 640, 390, () => this.showPreview());
-    this.addButton('TOP PAGE', 640, 490, () => {
-      window.location.href = 'https://www.gamedesign.jp/';
-    });
   }
 
   showPreview() {
@@ -181,9 +179,11 @@ class BoardScene extends Phaser.Scene {
     BoardScene.clearObjects(this.uiObjects);
     this.historyMode = false;
     const playerCount = this.gameState.pmax;
+
     this.gameState = new Game();
     this.gameState.setPlayerCount(playerCount);
     this.gameState.makeMap();
+
     this.started = false;
     this.turnPhase = 'preview';
     this.highlightedAreas = [];
@@ -219,6 +219,7 @@ class BoardScene extends Phaser.Scene {
     this.highlightedAreas = [];
     BoardScene.clearObjects(this.uiObjects);
     this.drawGameState();
+
     if (this.gameState.getCurrentPlayer() === this.gameState.user) {
       this.startHumanTurn();
     } else {
@@ -323,7 +324,7 @@ class BoardScene extends Phaser.Scene {
       this.drawGameState();
       return;
     }
-    if (!this.gameState.select_attack_target(area, player)) {
+    if (!this.gameState.selectAttackTarget(area, player)) {
       return;
     }
     this.highlightedAreas = [this.selectedArea, area];
@@ -418,6 +419,7 @@ class BoardScene extends Phaser.Scene {
           0x000000
         )
         .setAlpha(0);
+
       const message = this.add
         .text(VIEW_WIDTH / 2, VIEW_HEIGHT / 2 - 120, 'G A M E O V E R', {
           color: '#ffffff',
@@ -426,8 +428,10 @@ class BoardScene extends Phaser.Scene {
         })
         .setOrigin(0.5)
         .setAlpha(0);
+
       this.addUiObject(panel);
       this.addUiObject(message);
+
       this.tweens.add({
         targets: panel,
         alpha: 0.81,
@@ -470,6 +474,7 @@ class BoardScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setAlpha(0);
+
     this.addUiObject(winText);
     this.tweens.add({
       targets: winText,
@@ -489,7 +494,9 @@ class BoardScene extends Phaser.Scene {
   }
 
   playGameSound(soundId) {
-    if (this.soundsEnabled) this.sound.play(soundId, { volume: 0.5 });
+    if (this.soundsEnabled) {
+      this.sound.play(soundId, { volume: 0.5 });
+    }
   }
 
   showHistory() {
@@ -507,9 +514,6 @@ class BoardScene extends Phaser.Scene {
     this.addButton('TITLE', VIEW_WIDTH / 2 - 100, VIEW_HEIGHT * 0.88, () =>
       this.showTitle()
     );
-    this.addButton('TOP PAGE', VIEW_WIDTH / 2 + 100, VIEW_HEIGHT * 0.88, () => {
-      window.location.href = 'https://www.gamedesign.jp/';
-    });
     this.replayHistoryStep(0);
   }
 
@@ -566,6 +570,7 @@ class BoardScene extends Phaser.Scene {
       0,
       cellWidth / 2,
     ];
+
     const vertexY = [
       -bevel,
       bevel,
@@ -648,6 +653,7 @@ class BoardScene extends Phaser.Scene {
       const centerX = cellX[cell] + cellWidth / 2;
       const centerY = cellY[cell] + cellHeight / 2;
       const color = AREA_COLORS[area.arm] ?? 0x000000;
+
       addAreaDie(this, {
         x: centerX,
         y: centerY,
@@ -668,9 +674,11 @@ class BoardScene extends Phaser.Scene {
     const firstX =
       this.scale.width / 2 - ((activePlayers.length - 1) * spacing) / 2;
     const indicatorY = 770 * scale;
+
     activePlayers.forEach((player, index) => {
       const x = firstX + index * spacing;
       const active = game.jun[game.ban] === player;
+
       addPlayerIndicator(this, {
         x,
         y: indicatorY,
@@ -687,6 +695,7 @@ class BoardScene extends Phaser.Scene {
     BoardScene.clearObjects(this.boardObjects);
     const layout = this.drawBoard(this.gameState);
     this.drawAreaDice(this.gameState, layout);
+
     if (this.started && !this.historyMode && this.turnPhase !== 'battle') {
       this.drawPlayerIndicators(this.gameState, layout);
     }

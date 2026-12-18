@@ -1,12 +1,6 @@
 import { nextCell } from '../utils';
+import { Battle, AreaData, PlayerData } from '../entities';
 import { GAME_XMAX, GAME_YMAX, GAME_AREA_MAX } from '../resources/constants';
-import {
-  Battle,
-  AreaData,
-  JoinData,
-  PlayerData,
-  HistoryData,
-} from '../entities';
 
 export const Game = function () {
   // Cell data
@@ -16,7 +10,7 @@ export const Game = function () {
   // Array with adjacent cells
   this.join = new Array(this.cel_max);
   for (let i = 0; i < this.cel_max; i += 1) {
-    this.join[i] = new JoinData();
+    this.join[i] = { dir: [0, 0, 0, 0, 0, 0] };
     for (let j = 0; j < 6; j += 1) {
       this.join[i].dir[j] = nextCell(i, j, GAME_XMAX, GAME_YMAX);
     }
@@ -69,7 +63,7 @@ export const Game = function () {
   this.his_dice = new Array(GAME_AREA_MAX);
 
   // Start the game (create a map, set pmax, user, etc.)
-  this.startGame = function () {
+  this.startGame = () => {
     // shuffle the order
     for (let i = 0; i < 8; i += 1) {
       this.jun[i] = i;
@@ -99,7 +93,7 @@ export const Game = function () {
   };
 
   // Maximum number of adjacent areas
-  this.setAreaTc = function (pn) {
+  this.setAreaTc = (pn) => {
     this.player[pn].area_tc = 0;
     for (let i = 0; i < GAME_AREA_MAX; i += 1) {
       this.chk[i] = i;
@@ -167,12 +161,10 @@ export const Game = function () {
   };
 
   // Returns the current player
-  this.getCurrentPlayer = function () {
-    return this.jun[this.ban];
-  };
+  this.getCurrentPlayer = () => this.jun[this.ban];
 
-  // Advance to the next active player.
-  this.nextPlayer = function () {
+  // Advance to the next active player
+  this.nextPlayer = () => {
     for (let i = 0; i < this.pmax; i += 1) {
       this.ban += 1;
       if (this.ban >= this.pmax) {
@@ -187,8 +179,8 @@ export const Game = function () {
     return this.getCurrentPlayer();
   };
 
-  // Start the reinforcement phase for the current player.
-  this.startReinforcement = function () {
+  // Start the reinforcement phase for the current player
+  this.startReinforcement = () => {
     const pn = this.getCurrentPlayer();
     this.setAreaTc(pn);
     this.player[pn].stock += this.player[pn].area_tc;
@@ -198,8 +190,8 @@ export const Game = function () {
     return this.player[pn].stock;
   };
 
-  // Place one stock die on a random eligible territory. Returns -1 if none can be placed.
-  this.placeReinforcement = function () {
+  // Place one stock die on a random eligible territory. Returns -1 if none can be placed
+  this.placeReinforcement = () => {
     const pn = this.getCurrentPlayer();
     const list = [];
 
@@ -222,31 +214,26 @@ export const Game = function () {
     const area = list[Math.floor(Math.random() * list.length)];
     this.adat[area].dice += 1;
     this.addToHistory(area, 0, 0);
+
     return area;
   };
 
-  this.canAttackFrom = function (area, player) {
-    return (
-      area >= 0 &&
-      area < this.AREA_MAX &&
-      this.adat[area].arm === player &&
-      this.adat[area].dice > 1
-    );
-  };
+  this.canAttackFrom = (area, player) =>
+    area >= 0 &&
+    area < this.AREA_MAX &&
+    this.adat[area].arm === player &&
+    this.adat[area].dice > 1;
 
-  this.canAttackTarget = function (from, to, player) {
-    return (
-      from >= 0 &&
-      from < this.AREA_MAX &&
-      to >= 0 &&
-      to < this.AREA_MAX &&
-      to !== from &&
-      this.adat[to].arm !== player &&
-      this.adat[to].join[from] !== 0
-    );
-  };
+  this.canAttackTarget = (from, to, player) =>
+    from >= 0 &&
+    from < this.AREA_MAX &&
+    to >= 0 &&
+    to < this.AREA_MAX &&
+    to !== from &&
+    this.adat[to].arm !== player &&
+    this.adat[to].join[from] !== 0;
 
-  this.selectAttackFrom = function (area, player) {
+  this.selectAttackFrom = (area, player) => {
     if (!this.canAttackFrom(area, player)) {
       return false;
     }
@@ -254,7 +241,7 @@ export const Game = function () {
     return true;
   };
 
-  this.select_attack_target = function (to, player) {
+  this.selectAttackTarget = (to, player) => {
     if (!this.canAttackTarget(this.area_from, to, player)) {
       return false;
     }
@@ -262,12 +249,12 @@ export const Game = function () {
     return true;
   };
 
-  this.setPlayerCount = function (count) {
+  this.setPlayerCount = (count) => {
     this.pmax = count;
   };
 
-  // Roll combat dice before the presentation animates them.
-  this.prepareBattle = function () {
+  // Roll combat dice before the presentation animates them
+  this.prepareBattle = () => {
     const areas = [this.area_from, this.area_to];
 
     for (let i = 0; i < 2; i += 1) {
@@ -293,8 +280,8 @@ export const Game = function () {
     }
   };
 
-  // Apply the already-rolled combat result and return presentation-level outcome flags.
-  this.resolveBattle = function () {
+  // Apply the already-rolled combat result and return presentation-level outcome flags
+  this.resolveBattle = () => {
     const attacker = this.battle[0];
     const defender = this.battle[1];
     const from = this.area_from;
@@ -328,7 +315,7 @@ export const Game = function () {
     };
   };
 
-  this.restoreHistoryStart = function () {
+  this.restoreHistoryStart = () => {
     const areas = [];
     for (let i = 0; i < this.AREA_MAX; i += 1) {
       if (this.adat[i].size === 0) {
@@ -341,13 +328,13 @@ export const Game = function () {
     return areas;
   };
 
-  this.replayReinforcement = function (historyIndex) {
+  this.replayReinforcement = (historyIndex) => {
     const area = this.his[historyIndex].from;
     this.adat[area].dice += 1;
     return area;
   };
 
-  this.replayAttack = function (historyIndex) {
+  this.replayAttack = (historyIndex) => {
     const entry = this.his[historyIndex];
     const from = entry.from;
     const to = entry.to;
@@ -364,8 +351,7 @@ export const Game = function () {
   };
 
   // Map creation
-
-  this.makeMap = function () {
+  this.makeMap = () => {
     let c;
 
     // serial number shuffle
@@ -453,6 +439,7 @@ export const Game = function () {
         this.adat[an].size += 1;
       }
     }
+
     // Erase an area of 10 or less.
     for (let i = 1; i < GAME_AREA_MAX; i += 1) {
       if (this.adat[i].size <= 5) {
@@ -479,6 +466,7 @@ export const Game = function () {
     for (let i = 0; i < GAME_YMAX; i += 1) {
       for (let j = 0; j < GAME_XMAX; j += 1) {
         an = this.cel[c];
+
         if (an > 0) {
           if (j < this.adat[an].left) {
             this.adat[an].left = j;
@@ -496,6 +484,7 @@ export const Game = function () {
         c += 1;
       }
     }
+
     for (let i = 1; i < GAME_AREA_MAX; i += 1) {
       this.adat[i].cx = Math.floor(
         (this.adat[i].left + this.adat[i].right) / 2
@@ -504,6 +493,7 @@ export const Game = function () {
         (this.adat[i].top + this.adat[i].bottom) / 2
       );
     }
+
     c = 0;
 
     let len;
@@ -648,7 +638,7 @@ export const Game = function () {
   };
 
   // Penetrate and create an area.
-  this.percolate = function (pt, cmax, an) {
+  this.percolate = (pt, cmax, an) => {
     if (cmax < 3) {
       cmax = 3;
     }
@@ -721,7 +711,7 @@ export const Game = function () {
   };
 
   // Area drawing line data creation
-  this.setAreaLine = function (oldCel, oldDir) {
+  this.setAreaLine = (oldCel, oldDir) => {
     let c = oldCel;
     let d = oldDir;
     const area = this.cel[c]; // Area Number
@@ -756,7 +746,7 @@ export const Game = function () {
   };
 
   // COM Thinking
-  this.chooseComputerAttack = function () {
+  this.chooseComputerAttack = () => {
     // Check number of areas, total number of dice
     for (let i = 0; i < 8; i += 1) {
       this.player[i].area_c = 0;
@@ -865,11 +855,8 @@ export const Game = function () {
   };
 
   // Add to history
-  this.addToHistory = function (from, to, res) {
-    this.his[this.his_c] = new HistoryData();
-    this.his[this.his_c].from = from;
-    this.his[this.his_c].to = to;
-    this.his[this.his_c].res = res;
+  this.addToHistory = (from, to, res) => {
+    this.his[this.his_c] = { from, to, res };
     this.his_c += 1;
   };
 };
