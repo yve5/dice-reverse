@@ -20,8 +20,8 @@ const makeBattleFixture = (thirdTerritory = false) => {
       game.adat[index].size = 1;
       game.adat[index].arm = arm;
       game.adat[index].dice = dice;
-      game.his_arm[index] = arm;
-      game.his_dice[index] = dice;
+      game.historyArm[index] = arm;
+      game.historyDice[index] = dice;
     }
   );
 
@@ -40,13 +40,13 @@ describe('shared game behavior used by CreateJS and Phaser', () => {
   it('initializes the board topology, player order, history, and combat dice', () => {
     const game = new Game();
 
-    expect(game.cel_max).toBe(28 * 32);
-    expect(game.join).toHaveLength(game.cel_max);
+    expect(game.cellMax).toBe(28 * 32);
+    expect(game.join).toHaveLength(game.cellMax);
     expect(game.join[0].dir).toHaveLength(6);
     expect(game.adat).toHaveLength(32);
     expect(game.jun).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
     expect(game.battle[0].usedice).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
-    expect(game.his_c).toBe(0);
+    expect(game.historyIndex).toBe(0);
   });
 
   it('starts a new map with the selected player count and a valid first turn', () => {
@@ -67,7 +67,7 @@ describe('shared game behavior used by CreateJS and Phaser', () => {
         new Set([0, 1])
       );
       expect([0, 1]).toContain(game.getCurrentPlayer());
-      expect(game.his_c).toBe(0);
+      expect(game.historyIndex).toBe(0);
     } finally {
       random.mockRestore();
     }
@@ -145,7 +145,7 @@ describe('shared game behavior used by CreateJS and Phaser', () => {
     expect(game.placeReinforcement()).toBe(1);
     expect(game.adat[1].dice).toBe(5);
     expect(game.player[0].stock).toBe(0);
-    expect(game.his[0]).toMatchObject({ from: 1, to: 0 });
+    expect(game.history[0]).toMatchObject({ from: 1, to: 0 });
     expect(game.placeReinforcement()).toBe(-1);
     game.restoreHistoryStart();
     expect(game.adat[1].dice).toBe(4);
@@ -171,8 +171,8 @@ describe('shared game behavior used by CreateJS and Phaser', () => {
 
   it('caps reinforcement stock and refuses placement when the player has no eligible territory', () => {
     const game = makeBattleFixture();
-    game.player[0].stock = game.STOCK_MAX;
-    expect(game.startReinforcement()).toBe(game.STOCK_MAX);
+    game.player[0].stock = game.stockMax;
+    expect(game.startReinforcement()).toBe(game.stockMax);
 
     game.player[0].stock = 1;
     game.adat[1].dice = 8;
@@ -188,7 +188,7 @@ describe('shared game behavior used by CreateJS and Phaser', () => {
     const game = makeBattleFixture();
 
     expect(game.canAttackFrom(-1, 0)).toBe(false);
-    expect(game.canAttackFrom(game.AREA_MAX, 0)).toBe(false);
+    expect(game.canAttackFrom(game.areaMax, 0)).toBe(false);
     expect(game.canAttackFrom(1, 1)).toBe(false);
     game.adat[1].dice = 1;
     expect(game.canAttackFrom(1, 0)).toBe(false);
@@ -197,14 +197,14 @@ describe('shared game behavior used by CreateJS and Phaser', () => {
     expect(game.selectAttackFrom(2, 0)).toBe(false);
 
     expect(game.canAttackTarget(-1, 2, 0)).toBe(false);
-    expect(game.canAttackTarget(1, game.AREA_MAX, 0)).toBe(false);
+    expect(game.canAttackTarget(1, game.areaMax, 0)).toBe(false);
     expect(game.canAttackTarget(1, 1, 0)).toBe(false);
     expect(game.canAttackTarget(1, 2, 1)).toBe(false);
     game.adat[2].join[1] = 0;
     expect(game.selectAttackTarget(2, 0)).toBe(false);
     game.adat[2].join[1] = 1;
     expect(game.selectAttackTarget(2, 0)).toBe(true);
-    expect(game.area_to).toBe(2);
+    expect(game.areaTo).toBe(2);
   });
 
   it('rolls and sums only the attacking and defending dice available to each side', () => {
@@ -241,18 +241,18 @@ describe('shared game behavior used by CreateJS and Phaser', () => {
     game.adat[1].arm = 4;
     game.adat[1].dice = 2;
     game.adat[2].size = 0;
-    game.his_arm[1] = 0;
-    game.his_dice[1] = 6;
-    game.his_arm[2] = 3;
-    game.his_dice[2] = 5;
+    game.historyArm[1] = 0;
+    game.historyDice[1] = 6;
+    game.historyArm[2] = 3;
+    game.historyDice[2] = 5;
 
     expect(game.restoreHistoryStart()).toEqual([1]);
     expect(game.adat[1]).toMatchObject({ arm: 0, dice: 6 });
     expect(game.adat[2]).toMatchObject({ arm: 0, dice: 0 });
     game.addToHistory(1, 2, 1);
     game.addToHistory(3, 0, 0);
-    expect(game.his_c).toBe(2);
-    expect(game.his).toMatchObject([
+    expect(game.historyIndex).toBe(2);
+    expect(game.history).toMatchObject([
       { from: 1, to: 2, res: 1 },
       { from: 3, to: 0, res: 0 },
     ]);
@@ -260,8 +260,8 @@ describe('shared game behavior used by CreateJS and Phaser', () => {
 
   it('creates perimeter line data while walking same-area neighboring cells', () => {
     const game = new Game();
-    game.cel[5] = 1;
-    game.cel[6] = 1;
+    game.cells[5] = 1;
+    game.cells[6] = 1;
     game.join[5].dir[1] = 6;
     game.join[6].dir[4] = 5;
 
@@ -292,8 +292,8 @@ describe('shared game behavior used by CreateJS and Phaser', () => {
 
     game.chooseComputerAttack();
 
-    expect(game.area_from).toBe(1);
-    expect(game.area_to).toBe(2);
+    expect(game.areaFrom).toBe(1);
+    expect(game.areaTo).toBe(2);
     expect(game.player[0].area_c).toBe(1);
     expect(game.player[0].dice_c).toBe(5);
   });
@@ -320,8 +320,8 @@ describe('shared game behavior used by CreateJS and Phaser', () => {
     rankedGame.adat[3].arm = 1;
     rankedGame.adat[3].dice = 5;
     expect(rankedGame.chooseComputerAttack()).toBeUndefined();
-    expect(rankedGame.area_from).toBe(1);
-    expect(rankedGame.area_to).toBe(2);
+    expect(rankedGame.areaFrom).toBe(1);
+    expect(rankedGame.areaTo).toBe(2);
 
     const tieGame = new Game();
     tieGame.pmax = 3;
@@ -369,11 +369,11 @@ describe('shared game behavior used by CreateJS and Phaser', () => {
   it('stops map growth when every cell has already been assigned and distributes dice up to the cap', () => {
     const game = new Game();
     game.pmax = 1;
-    game.put_dice = 9;
+    game.putDice = 9;
     game.percolate = vi.fn(() => {
-      game.cel.fill(1);
+      game.cells.fill(1);
       game.rcel.fill(0);
-      return game.cel_max;
+      return game.cellMax;
     });
     game.setAreaLine = vi.fn();
     const random = vi.spyOn(Math, 'random').mockReturnValue(0);
@@ -385,7 +385,7 @@ describe('shared game behavior used by CreateJS and Phaser', () => {
     }
 
     expect(game.percolate).toHaveBeenCalledOnce();
-    expect(game.adat[1].size).toBe(game.cel_max);
+    expect(game.adat[1].size).toBe(game.cellMax);
     expect(game.adat[1].dice).toBe(8);
   });
 
@@ -398,7 +398,7 @@ describe('shared game behavior used by CreateJS and Phaser', () => {
 
     const added = game.percolate(10, 2, 1);
 
-    expect(game.cel.slice(10, 14)).toEqual([1, 1, 1, 1]);
+    expect(game.cells.slice(10, 14)).toEqual([1, 1, 1, 1]);
     expect(added).toBeGreaterThanOrEqual(4);
     expect(game.rcel[14]).toBe(1);
 
@@ -440,8 +440,8 @@ describe('shared game behavior used by CreateJS and Phaser', () => {
       tieGame.adat[1].join[2] = 1;
       tieGame.adat[2].join[1] = 1;
       expect(tieGame.chooseComputerAttack()).toBeUndefined();
-      expect(tieGame.area_from).toBe(1);
-      expect(tieGame.area_to).toBe(2);
+      expect(tieGame.areaFrom).toBe(1);
+      expect(tieGame.areaTo).toBe(2);
     } finally {
       random.mockRestore();
     }

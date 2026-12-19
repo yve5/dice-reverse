@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { Game } from '../components/Game';
+import { Game } from '../entities/Game';
 import { SOUND_MANIFEST } from '../resources/sound';
 import {
   addAreaDie,
@@ -249,13 +249,10 @@ class BoardScene extends Phaser.Scene {
       this.startSupply();
       return;
     }
-    this.highlightedAreas = [this.gameState.area_from];
+    this.highlightedAreas = [this.gameState.areaFrom];
     this.drawGameState();
     this.scheduleTurn(83, () => {
-      this.highlightedAreas = [
-        this.gameState.area_from,
-        this.gameState.area_to,
-      ];
+      this.highlightedAreas = [this.gameState.areaFrom, this.gameState.areaTo];
       this.drawGameState();
       this.scheduleTurn(83, () => this.startBattle());
     });
@@ -518,12 +515,12 @@ class BoardScene extends Phaser.Scene {
   }
 
   replayHistoryStep(index) {
-    if (index >= this.gameState.his_c) {
+    if (index >= this.gameState.historyIndex) {
       this.historyTimer = null;
       return;
     }
 
-    const entry = this.gameState.his[index];
+    const entry = this.gameState.history[index];
     if (entry.to === 0) {
       this.gameState.replayReinforcement(index);
     } else {

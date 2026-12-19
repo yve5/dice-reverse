@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BoardScene } from './Board';
-import { Game } from '../components/Game';
 import { SOUND_MANIFEST } from '../resources/sound';
+import { Game } from '../entities/Game';
+import { BoardScene } from './Board';
 
 vi.mock('phaser', () => ({
   default: {
@@ -315,8 +315,8 @@ describe('BoardScene title and turn flow', () => {
     expect(scene.startSupply).toHaveBeenCalledOnce();
 
     scene.gameState.chooseComputerAttack.mockReturnValue(1);
-    scene.gameState.area_from = 2;
-    scene.gameState.area_to = 3;
+    scene.gameState.areaFrom = 2;
+    scene.gameState.areaTo = 3;
     scene.scheduleTurn = vi.fn((delay, callback) => {
       scene.pending = callback;
     });
@@ -587,8 +587,8 @@ describe('BoardScene end screens and history', () => {
   it('restores and replays history entries with the correct delays and sounds', () => {
     const scene = makeScene();
     scene.gameState.restoreHistoryStart = vi.fn();
-    scene.gameState.his_c = 3;
-    scene.gameState.his = [
+    scene.gameState.historyIndex = 3;
+    scene.gameState.history = [
       { from: 1, to: 0 },
       { from: 2, to: 3 },
       { from: 4, to: 5 },
@@ -620,7 +620,7 @@ describe('BoardScene end screens and history', () => {
 
   it('opens the title or top page from history controls', () => {
     const scene = makeScene();
-    scene.gameState.his_c = 0;
+    scene.gameState.historyIndex = 0;
     scene.gameState.restoreHistoryStart = vi.fn();
     scene.drawGameState = vi.fn();
     const callbacks = [];

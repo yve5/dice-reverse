@@ -1,5 +1,5 @@
-import { PlayerData } from './PlayerData';
-import { AreaData } from './AreaData';
 import { Battle } from './Battle';
+import { Player } from './Player';
+import { Area } from './Area';
 
-export { AreaData, Battle, PlayerData };
+export { Area, Battle, Player };
